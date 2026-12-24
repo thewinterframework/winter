@@ -4,7 +4,7 @@ import com.google.common.base.Preconditions;
 
 public interface <PLUGIN>API {
   <el>
-  <TYPE> get<TYPE_NAME>();
+  <TYPE> <GETTER>();
   </el>
 
   final class Provider {
@@ -19,7 +19,8 @@ public interface <PLUGIN>API {
      * @throws IllegalStateException if the instance has not been set yet
      */
     public static <PLUGIN>API getInstance() {
-      Preconditions.checkNotNull(instance, "<PLUGIN>API instance has not been set yet");
+      Preconditions.checkState(instance != null, "<PLUGIN>API is not available. Check that its plugin is installed and "
+          + "enabled, and that it is declared as a dependency that loads before the plugin using it");
       return instance;
     }
 

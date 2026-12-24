@@ -30,6 +30,7 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.Writer;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashSet;
 import java.util.LinkedHashMap;
@@ -93,6 +94,7 @@ public final class ComponentMetadataProcessor {
     if (!externalBindings.isEmpty()) {
       context.wireModule(ExternalBindingsModule.class);
     }
+    ExposedServicesProcessor.generateConsumerModule(context, externalBindings.keySet());
   }
 
   private void scanElement(final ProcessingEnvironment environment, final Element element) {
@@ -346,14 +348,7 @@ public final class ComponentMetadataProcessor {
 
   private void loadExternalIndexes() {
     try {
-      final var resources = new LinkedHashSet<java.net.URL>();
-      final var contextLoader = Thread.currentThread().getContextClassLoader();
-      if (contextLoader != null) {
-        contextLoader.getResources(EXTERNAL_INDEX).asIterator().forEachRemaining(resources::add);
-      }
-      ComponentMetadataProcessor.class.getClassLoader().getResources(EXTERNAL_INDEX)
-          .asIterator().forEachRemaining(resources::add);
-      for (final var resource : resources) {
+      for (final var resource : processorPathResources(EXTERNAL_INDEX)) {
         try (final var reader = new BufferedReader(new InputStreamReader(resource.openStream(), StandardCharsets.UTF_8))) {
           reader.lines().map(String::trim).filter(line -> !line.isEmpty()).forEach(this::readEntry);
         }
@@ -361,6 +356,17 @@ public final class ComponentMetadataProcessor {
     } catch (final IOException exception) {
       throw new IllegalStateException("Cannot read Winter external component indexes", exception);
     }
+  }
+
+  static Set<URL> processorPathResources(final String name) throws IOException {
+    final var resources = new LinkedHashSet<URL>();
+    final var contextLoader = Thread.currentThread().getContextClassLoader();
+    if (contextLoader != null) {
+      contextLoader.getResources(name).asIterator().forEachRemaining(resources::add);
+    }
+    ComponentMetadataProcessor.class.getClassLoader().getResources(name)
+        .asIterator().forEachRemaining(resources::add);
+    return resources;
   }
 
   private void readEntry(final String entry) {

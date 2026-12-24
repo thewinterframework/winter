@@ -4,6 +4,7 @@ import com.google.auto.service.AutoService;
 import com.thewinterframework.plugin.WinterBootPlugin;
 import com.thewinterframework.processor.WinterProcessor;
 import com.thewinterframework.processor.config.WinterProperties;
+import com.thewinterframework.processor.component.ExposedServicesProcessor;
 import com.thewinterframework.processor.context.ProcessorContext;
 import com.thewinterframework.processor.template.TemplateBuilder;
 import com.thewinterframework.service.annotation.expose.Expose;
@@ -78,6 +79,7 @@ public class ExposeAnnotationProcessorAPI extends AbstractProcessor {
       try (final var writer = file.openWriter()) {
         writer.write(builder.toString());
       }
+      ExposedServicesProcessor.writeIndex(processingEnv, pluginPkg + "." + pluginName + "API", validElements);
     } catch (final IOException e) {
       processingEnv.getMessager().printError("Failed to write exposed classes to file: " + e.getMessage());
       return false;
@@ -133,7 +135,7 @@ public class ExposeAnnotationProcessorAPI extends AbstractProcessor {
               final String typeName = element.getSimpleName().toString();
               builder.append(block
                   .replace("<TYPE>", element.getQualifiedName())
-                  .replace("<TYPE_NAME>", typeName)
+                  .replace("<GETTER>", ExposedServicesProcessor.getterName(typeName))
               ).append(System.lineSeparator());
             }
             result.append(builder);

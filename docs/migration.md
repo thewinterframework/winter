@@ -1,4 +1,16 @@
-# Migration to Winter 3.0
+# Migration
+
+## From Winter 3 to Winter 4
+
+Winter 4 is in development on the `4.0.0` branch.
+
+1. **Shared services:** `@Expose` contracts are now bound in consumers automatically. When you rebuild an API module with Winter 4, delete the hand-written `@External` module that forwards `<Name>API.Provider.getInstance()`; keeping it causes a Guice duplicate binding. Rebuild its consumers with Winter 4 in the same release. An API still built with Winter 3 has no new index, so its hand-written module keeps working.
+2. **API not ready:** `<Name>API.Provider.getInstance()` now throws `IllegalStateException`, as documented, instead of `NullPointerException`.
+3. **Expressions fail loudly:** a misspelled property or method used to become `null`, which made `@RequiresExpr` skip the component silently. It now throws `IllegalArgumentException`. Missing map and YAML keys are still `null`; use `?.` to read through them.
+4. **Expressions only read:** assignments, loops, lambdas, `new`, and JDK reflection are rejected.
+5. **Custom `ExpressionResolver`:** implement `addContextSupplier`.
+
+## From Winter 2 to Winter 3
 
 Winter 3 unifies services, listeners, providers, and plugin modules under `@Component`. This is a source-level breaking change for code that used attributes on the 3.0 preview component annotation.
 
@@ -20,7 +32,7 @@ Winter 3 unifies services, listeners, providers, and plugin modules under `@Comp
 
 The old service/listener/provider/module annotations remain deprecated stereotypes for gradual migration. The unused `ServiceManager`, `ServiceModule`, and `ServiceDecorator` APIs were removed; inject `ComponentManager` and implement `ComponentDecoratorHandler` instead. `WinterAnnotationProcessor` remains a compatibility interface for compile-time extensions; new extensions should implement `WinterProcessorExtension`.
 
-## Behavior changes to check
+### Behavior changes to check
 
 1. **Threading:** independent components and modules now run in parallel by default. Add `@SyncLoading` for main-thread work and for calls that reach Bukkit/Paper indirectly. The compiler's source scan detects only direct references.
 2. **Admission:** compile-time and runtime interceptors can discard components. A LOAD/INJECTION discard prevents binding; an ENABLE discard prevents enable/disable callbacks but leaves the earlier binding in place.
