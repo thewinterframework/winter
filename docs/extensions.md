@@ -8,16 +8,16 @@ Winter exposes compile-time and runtime extension APIs. Implement only the capab
 
 ```java
 public final class EndpointHandler implements ComponentHandler {
-  @Override
-  public boolean supports(final Class<?> type) {
-    return Endpoint.class.isAssignableFrom(type);
-  }
+    @Override
+    public boolean supports(final Class<?> type) {
+        return Endpoint.class.isAssignableFrom(type);
+    }
 
-  @Override
-  public void onEnable(final ComponentContext context) {
-    final Endpoint endpoint = (Endpoint) context.instance();
-    endpoint.start();
-  }
+    @Override
+    public void onEnable(final ComponentContext context) {
+        final Endpoint endpoint = (Endpoint) context.instance();
+        endpoint.start();
+    }
 }
 ```
 
@@ -29,20 +29,18 @@ To install globally, add `META-INF/services/com.thewinterframework.component.han
 
 ```java
 public final class FeatureGate implements ComponentInterceptor {
-  @Override
-  public ComponentDecision decide(final ComponentPhase phase, final ComponentContext context) {
-    if (phase == ComponentPhase.ENABLE && !featureIsEnabled(context.componentType())) {
-      return ComponentDecision.DISCARD;
+    @Override
+    public ComponentDecision decide(final ComponentPhase phase, final ComponentContext context) {
+        if (phase == ComponentPhase.ENABLE && !featureIsEnabled(context.componentType())) {
+            return ComponentDecision.DISCARD;
+        }
+        return ComponentDecision.CONTINUE;
     }
-    return ComponentDecision.CONTINUE;
-  }
 
-  @Override
-  public void onFailure(final ComponentPhase phase,
-                        final ComponentContext context,
-                        final Throwable failure) {
-    // Report the original failure.
-  }
+    @Override
+    public void onFailure(final ComponentPhase phase, final ComponentContext context, final Throwable failure) {
+        // Report the original failure.
+    }
 }
 ```
 
@@ -54,7 +52,7 @@ Implement `ComponentCompileInterceptor.decide(ProcessingEnvironment, TypeElement
 
 ## Component decorators
 
-Mark an annotation with `@ComponentDecorator(MyHandler.class)`. A `ComponentDecoratorHandler<A>` can reject components at admission, discover type/method annotations, configure Guice, and respond to plugin load/enable/disable. Its `getAnnotationType()` must return the decorated annotation type. See [Conditions and decorators](conditions-and-decorators.md) for a complete declaration.
+Mark an annotation with `@ComponentDecorator(MyHandler.class)`. A `ComponentDecoratorHandler<A>` can reject components at admission, discover type/method annotations, configure Guice, and respond to plugin load/enable/disable. `onComponentsEnabled` receives the components that passed their ENABLE conditions, in component order, before `onPluginEnable`. Its `getAnnotationType()` must return the decorated annotation type. See [Conditions and decorators](conditions-and-decorators.md) for a complete declaration.
 
 ## Plugin lifecycle interceptors
 

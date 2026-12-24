@@ -1,6 +1,6 @@
 # API map
 
-This page maps the public entry points in Winter 3. For exact overloads and return types, build Javadocs with `./gradlew :core:javadoc :paper:javadoc :velocity:javadoc`.
+This page maps the public entry points in Winter 4. For exact overloads and return types, build Javadocs with `./gradlew :core:javadoc :paper:javadoc :velocity:javadoc`.
 
 | Area | Main types | Purpose |
 | --- | --- | --- |
@@ -20,6 +20,10 @@ This page maps the public entry points in Winter 3. For exact overloads and retu
 | Velocity | `VelocityPlatform` | Look up loaded proxy plugins by ID. |
 | Presentation | `ComponentUtils`, `ComponentJoiner`, `ComponentResolver`, `Tags` | Parse, join, and resolve Adventure text. |
 | Expressions | `ExpressionResolver`, `JexlExpressionResolver`, `Converter` | Resolve strings against plugin contexts and convert values. |
+
+## Nullness
+
+Public signatures declare `@NotNull` or `@Nullable` from JetBrains annotations. `WinterPlugin.getInjector()` is `@Nullable`: it returns `null` until the INJECTION phase, so prefer constructor injection. Kotlin code must handle that `null` to compile.
 
 ## Generated artifacts
 

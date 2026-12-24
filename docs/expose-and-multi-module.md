@@ -21,17 +21,17 @@ The consumer adds the API artifact and injects the contract. No module or annota
 
 ```kotlin
 dependencies {
-  compileOnly("example:economy-api:1.0.0")
-  annotationProcessor("example:economy-api:1.0.0")
+    compileOnly("example:economy-api:1.0.0")
+    annotationProcessor("example:economy-api:1.0.0")
 }
 ```
 
 ```java
 @Component
 public final class ShopService {
-  @Inject
-  public ShopService(final EconomyService economy) {
-  }
+    @Inject
+    public ShopService(final EconomyService economy) {
+    }
 }
 ```
 
@@ -43,7 +43,9 @@ Declare the provider in `paper-plugin.yml` or `@Plugin` as a dependency that loa
 - A contract the consumer already receives from an `@External` implementation keeps that binding. Any other binding for the same contract is a Guice duplicate.
 - Contracts that are not public, or not on the consumer's compile classpath, are skipped with a compiler note.
 
-## Example layout
+## Export an implementation with `@External`
+
+This example publishes an implementation that the consumer creates in its own injector.
 
 ```text
 settings.gradle.kts
@@ -68,7 +70,7 @@ package example.api;
 
 @Expose
 public interface ProfileRepository {
-  Profile find(UUID playerId);
+    Profile find(UUID playerId);
 }
 ```
 
@@ -81,7 +83,7 @@ package example.impl;
 
 @External
 public final class SqlProfileRepository implements ProfileRepository {
-  // Implement find(UUID).
+    // Implement find(UUID).
 }
 ```
 
@@ -101,12 +103,12 @@ Use normal compile/runtime dependencies **and** annotation processor dependencie
 
 ```kotlin
 dependencies {
-  api("com.thewinterframework:paper:3.0.0")
-  annotationProcessor("com.thewinterframework:paper:3.0.0")
+    implementation("com.thewinterframework:paper:4.0.0")
+    annotationProcessor("com.thewinterframework:paper:4.0.0")
 
-  implementation(project(":api"))
-  implementation(project(":implementation"))
-  annotationProcessor(project(":implementation"))
+    implementation(project(":api"))
+    implementation(project(":implementation"))
+    annotationProcessor(project(":implementation"))
 }
 ```
 
@@ -126,6 +128,7 @@ If an API and boot plugin are compiled together, set `winter.expose.bypass-api=t
 
 ## Diagnostics
 
+- `<Name>API is not available`: the provider is not enabled yet or failed to enable; declare it as a dependency that loads first.
 - Missing generated API: verify `@Expose`, the processor dependency, and `winter.project.type` or `winter.expose.bypass-api`.
 - Missing external component: verify `@External`, producer compilation, and the implementation artifact on the consumer's annotation processor path.
 - `ClassNotFoundException` at runtime: make the implementation artifact visible to the plugin class loader.

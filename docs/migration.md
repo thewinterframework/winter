@@ -15,7 +15,8 @@ Winter 4 is in development on the `4.0.0` branch.
 9. **Inherited methods:** annotated methods of superclasses now run. Remove manual `super` calls that would run them twice.
 10. **Duplicate `@Primary`:** two components for one interface now stop the plugin from loading.
 11. **Addons:** use `configuration` 4.0.0 and `command` 5.0.0. The versions made for Winter 3 are not tested with Winter 4.
-12. **Custom platform code:** implement `PlatformPluginManager.isPluginInstalled`, `SchedulerMethod.service`, and pass a `Stage` to `ConditionContext`. `ComponentManager.enableDecorators` takes the enabled components, and `ScheduledAtMethod.ParsedScheduledAtTime` and `LifeCycleDecoratorHandler.executeInternally` are gone.
+12. **Nullness:** `WinterPlugin.getInjector()` is now `@Nullable`. Java code only sees IDE warnings; Kotlin code must handle `null` to compile.
+13. **Custom platform code:** implement `PlatformPluginManager.isPluginInstalled`, `SchedulerMethod.service`, and pass a `Stage` to `ConditionContext`. `ComponentManager.enableDecorators` takes the enabled components, and `ScheduledAtMethod.ParsedScheduledAtTime` and `LifeCycleDecoratorHandler.executeInternally` are gone.
 
 ## From Winter 2 to Winter 3
 

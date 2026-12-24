@@ -9,10 +9,10 @@ Extend `PaperWinterPlugin` and annotate the boot class with `@WinterBootPlugin`.
 ```java
 @Component
 public final class JoinListener implements Listener {
-  @EventHandler
-  public void onJoin(final PlayerJoinEvent event) {
-    // Paper event handling runs on the event's designated thread.
-  }
+    @EventHandler
+    public void onJoin(final PlayerJoinEvent event) {
+        // Paper event handling runs on the event's designated thread.
+    }
 }
 ```
 
@@ -25,12 +25,12 @@ Place `messages.yml` in the plugin jar and request a `YamlConfig` with the `@Fil
 ```java
 @Component
 public final class Messages {
-  private final YamlConfig config;
+    private final YamlConfig config;
 
-  @Inject
-  public Messages(@FileName("messages") final YamlConfig config) {
-    this.config = config;
-  }
+    @Inject
+    public Messages(@FileName("messages") final YamlConfig config) {
+        this.config = config;
+    }
 }
 ```
 

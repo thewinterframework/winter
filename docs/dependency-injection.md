@@ -9,12 +9,12 @@ The Paper boot module binds the current instance as `WinterPlugin`, Bukkit `Plug
 ```java
 @Component
 public final class MessageStore {
-  private final Path dataFolder;
+    private final Path dataFolder;
 
-  @Inject
-  public MessageStore(@DataFolder final Path dataFolder) {
-    this.dataFolder = dataFolder;
-  }
+    @Inject
+    public MessageStore(@DataFolder final Path dataFolder) {
+        this.dataFolder = dataFolder;
+    }
 }
 ```
 
@@ -40,10 +40,10 @@ A provider component can directly implement `com.google.inject.Provider<T>`. The
 ```java
 @Component
 public final class TokenProvider implements Provider<Token> {
-  @Override
-  public Token get() {
-    return new Token();
-  }
+    @Override
+    public Token get() {
+        return new Token();
+    }
 }
 ```
 

@@ -17,13 +17,13 @@ Register a global MiniMessage tag resolver, object resolver, or component modifi
 private ComponentUtils.Registration registration;
 
 void install(final TagResolver resolver) {
-  registration = ComponentUtils.registerGlobalTagResolver(resolver);
+    registration = ComponentUtils.registerGlobalTagResolver(resolver);
 }
 
 void remove() {
-  if (registration != null) {
-    registration.close();
-  }
+    if (registration != null) {
+        registration.close();
+    }
 }
 ```
 

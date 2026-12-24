@@ -18,7 +18,7 @@ Use the synchronous variants for Bukkit/Paper state. `getSync` completes excepti
 
 ```java
 final int taskId = plugin.getScheduler().runDelayedSync(
-    () -> refreshScoreboard(), 20, TimeUnit.TICKS);
+        () -> refreshScoreboard(), 20, TimeUnit.TICKS);
 ```
 
 ## Timed component methods
@@ -28,13 +28,13 @@ Annotate a method on a component. Values are strings because Winter resolves the
 ```java
 @Component
 public final class MaintenanceTasks {
-  @RepeatingTask(every = "5", delay = "1", unit = "SECONDS")
-  public void refresh() {
-  }
+    @RepeatingTask(every = "5", delay = "1", unit = "SECONDS")
+    public void refresh() {
+    }
 
-  @ScheduledAt(hour = "3", minute = "30")
-  public void nightlyCleanup() {
-  }
+    @ScheduledAt(hour = "3", minute = "30")
+    public void nightlyCleanup() {
+    }
 }
 ```
 

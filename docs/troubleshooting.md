@@ -24,8 +24,10 @@ Start by identifying the phase: Java compilation, generated metadata discovery, 
 
 ## Useful local checks
 
+These commands build Winter itself. If `spotlessJavaCheck` fails, run `spotlessApply` to format the code.
+
 ```text
-./gradlew clean build
+./gradlew spotlessApply build
 ./gradlew :core:test :paper:compileJava
 ./gradlew :core:javadoc :paper:javadoc
 ```

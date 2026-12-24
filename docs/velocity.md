@@ -1,6 +1,6 @@
 # Velocity integration
 
-The `velocity` module runs Winter 3 on Velocity 3.4 with Java 21. It provides `VelocityWinterPlugin`, a proxy scheduler, and loaded-plugin lookup. It reuses the same compile-time component discovery, module lifecycle, Guice injection, interceptors, and `winter.properties` configuration as Paper. Bukkit listeners and Paper YAML bindings belong to the `paper` module and are not installed on Velocity.
+The `velocity` module runs Winter 4 on Velocity 3.4 with Java 21. It provides `VelocityWinterPlugin`, a proxy scheduler, and loaded-plugin lookup. It reuses the same compile-time component discovery, module lifecycle, Guice injection, interceptors, and `winter.properties` configuration as Paper. Bukkit listeners and Paper YAML bindings belong to the `paper` module and are not installed on Velocity.
 
 ## Build setup
 
@@ -8,23 +8,23 @@ Add PaperMC's Maven repository and use the same Winter version for the dependenc
 
 ```kotlin
 repositories {
-  mavenCentral()
-  maven("https://repo.papermc.io/repository/maven-public/")
+    mavenCentral()
+    maven("https://repo.papermc.io/repository/maven-public/")
 }
 
 dependencies {
-  implementation("com.thewinterframework:velocity:3.0.0")
-  annotationProcessor("com.thewinterframework:velocity:3.0.0")
-  compileOnly("com.velocitypowered:velocity-api:3.4.0-SNAPSHOT")
-  annotationProcessor("com.velocitypowered:velocity-api:3.4.0-SNAPSHOT")
+    implementation("com.thewinterframework:velocity:4.0.0")
+    annotationProcessor("com.thewinterframework:velocity:4.0.0")
+    compileOnly("com.velocitypowered:velocity-api:3.4.0-SNAPSHOT")
+    annotationProcessor("com.velocitypowered:velocity-api:3.4.0-SNAPSHOT")
 }
 
 java {
-  toolchain.languageVersion.set(JavaLanguageVersion.of(21))
+    toolchain.languageVersion.set(JavaLanguageVersion.of(21))
 }
 
 tasks.processResources {
-  exclude("winter.properties")
+    exclude("winter.properties")
 }
 ```
 
@@ -40,19 +40,19 @@ Annotate the concrete plugin class with both `@Plugin` and `@WinterBootPlugin`. 
 @Plugin(id = "example", name = "Example", version = "1.0.0")
 @WinterBootPlugin
 public final class ExamplePlugin extends VelocityWinterPlugin {
-  @Inject
-  public ExamplePlugin(
-      final ProxyServer server,
-      final Logger logger,
-      final @DataDirectory Path dataDirectory
-  ) {
-    super(server, logger, dataDirectory);
-  }
+    @Inject
+    public ExamplePlugin(
+            final ProxyServer server,
+            final Logger logger,
+            final @DataDirectory Path dataDirectory
+    ) {
+        super(server, logger, dataDirectory);
+    }
 
-  @Override
-  public void onPluginEnable() {
-    getSLF4JLogger().info("Example is ready");
-  }
+    @Override
+    public void onPluginEnable() {
+        getSLF4JLogger().info("Example is ready");
+    }
 }
 ```
 
@@ -60,7 +60,7 @@ Velocity constructs the plugin first, then fires `ProxyInitializeEvent`. Winter 
 
 ## Guice and components
 
-Winter binds `WinterPlugin`, `VelocityWinterPlugin`, `ProxyServer`, `Logger`, and the data directory as a `Path` qualified by either Winter's `@DataFolder` or Velocity's `@DataDirectory`. Component classes are discovered at compile time and bound by `ComponentModule`. `getPlatformManager().isPluginEnabled(id)` checks whether Velocity has loaded a plugin with that ID.
+Winter binds `WinterPlugin`, `VelocityWinterPlugin`, `ProxyServer`, `Logger`, and the data directory as a `Path` qualified by either Winter's `@DataFolder` or Velocity's `@DataDirectory`. Component classes are discovered at compile time and bound by `ComponentModule`. `getPlatformManager().isPluginEnabled(id)` checks whether Velocity has loaded a plugin with that ID. On Velocity, `isPluginInstalled(id)` gives the same answer.
 
 Independent components and modules load on virtual threads by default. Use `@SyncLoading` when work must remain on the lifecycle event thread. Velocity does not have Bukkit's primary-thread rule, and Winter's Bukkit source scan does not mark Velocity API calls synchronous automatically.
 

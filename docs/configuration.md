@@ -1,6 +1,6 @@
 # Configuration
 
-Winter has two distinct configuration layers: compile-time framework settings in `winter.properties`, and runtime plugin data such as YAML files.
+Winter has two distinct configuration layers: compile-time framework settings in `winter.properties`, and runtime plugin data such as YAML files. For typed YAML files with validation and comment-preserving saves, on Paper and Velocity, use the [configuration addon](https://github.com/thewinterframework/configuration/tree/4.0.0).
 
 ## Compile-time `winter.properties`
 
@@ -28,7 +28,7 @@ Gradle normally copies all resources into the final artifact. Exclude this compi
 
 ```kotlin
 tasks.processResources {
-  exclude("winter.properties")
+    exclude("winter.properties")
 }
 ```
 

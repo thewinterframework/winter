@@ -1,14 +1,24 @@
-# The Winter Framework 3.0
+# The Winter Framework 4
 
 Winter provides compile-time discovery, Guice injection, and a managed lifecycle for Java 21 Paper and Velocity plugins. Its component model supports library and multi-module projects.
+
+> Winter 4 is in development and not on Maven Central yet; the latest release is `3.0.0`, documented in the [`3.0.0` branch](https://github.com/thewinterframework/winter/tree/3.0.0/docs). To try this branch, see [Use an unpublished version](docs/getting-started.md#use-an-unpublished-version). To upgrade, see [Migration](docs/migration.md).
 
 Read the [complete documentation](docs/README.md) for setup, configuration, components, lifecycle, Guice, exported APIs, scheduling, Paper integration, extension points, migration, and troubleshooting. The same guides are available in the [project wiki](https://github.com/thewinterframework/winter/wiki).
 
 Velocity plugins use the `velocity` artifact and [Velocity integration guide](docs/velocity.md). The example below shows Paper setup.
 
+## Repositories
+
+| Repository | Artifacts (`com.thewinterframework:`) | Version for Winter 4 |
+| --- | --- | --- |
+| [winter](https://github.com/thewinterframework/winter) | `core`, `paper`, `velocity` | `4.0.0` |
+| [configuration](https://github.com/thewinterframework/configuration/tree/4.0.0) | `configuration`: typed YAML files and messages | `4.0.0` |
+| [command](https://github.com/thewinterframework/command/tree/5.0.0) | `command-core`, `command-paper`, `command-velocity`: Cloud commands | `5.0.0` |
+
 ## Codex skill
 
-The repository includes the public [`$winter-development` skill](skills/winter-development/SKILL.md) for creating and reviewing Winter 3 Paper and Velocity plugins. Copy the `skills/winter-development` folder into `$CODEX_HOME/skills` (or `~/.codex/skills` when `CODEX_HOME` is unset), then invoke `$winter-development` in Codex. The skill links to the versioned guides for platform-specific details.
+The repository includes the public [`$winter-development` skill](skills/winter-development/SKILL.md) for creating and reviewing Winter Paper and Velocity plugins. Copy the `skills/winter-development` folder into `$CODEX_HOME/skills` (or `~/.codex/skills` when `CODEX_HOME` is unset), then invoke `$winter-development` in Codex. The skill links to the versioned guides for platform-specific details.
 
 ## Setup
 
@@ -16,12 +26,12 @@ Use the same Winter version for compilation and annotation processing:
 
 ```kotlin
 dependencies {
-  api("com.thewinterframework:paper:3.0.0")
-  annotationProcessor("com.thewinterframework:paper:3.0.0")
+    implementation("com.thewinterframework:paper:4.0.0")
+    annotationProcessor("com.thewinterframework:paper:4.0.0")
 }
 
 tasks.processResources {
-  exclude("winter.properties")
+    exclude("winter.properties")
 }
 ```
 
@@ -60,9 +70,9 @@ public final class ConfigurationComponent {
 @Component
 @LoadAfter(ConfigurationComponent.class)
 public final class RepositoryComponent {
-  @Inject
-  public RepositoryComponent(final ConfigurationComponent configuration) {
-  }
+    @Inject
+    public RepositoryComponent(final ConfigurationComponent configuration) {
+    }
 }
 ```
 
@@ -79,23 +89,25 @@ The processor also marks components synchronous when their source directly refer
 
 Conditions and lifecycle decorators work on components. A Paper `Listener` annotated with `@Component` is handled by the Paper module. The old `@Service`, `@ListenerComponent`, `@ProviderComponent`, and `@ModuleComponent` annotations remain as deprecated stereotypes.
 
-## API and external dependencies
+## Shared services and external components
 
-An API module may declare an exposed contract:
+An API module declares the contracts that other plugins can use:
 
 ```java
 @Expose
 public interface ProfileRepository {
-  Profile find(UUID playerId);
+    Profile find(UUID playerId);
 }
 ```
 
-Its `winter.properties` should set `winter.project.type=API`, `winter.plugin.package`, and `winter.plugin.name`. The implementation module compiles against that API and exports a component:
+Its `winter.properties` should set `winter.project.type=API`, `winter.plugin.package`, and `winter.plugin.name`. A plugin that adds the API artifact to its compile and annotation processor paths can inject `ProfileRepository` directly and receives the **same instance** as the plugin that exposes it.
+
+Use `@External` instead when each plugin should have its **own** copy of the implementation. The implementation module compiles against the API and exports a component:
 
 ```java
 @External
 public final class MongoProfileRepository implements ProfileRepository {
-  // Implement the contract.
+    // Implement the contract.
 }
 ```
 
@@ -103,13 +115,13 @@ Winter writes `META-INF/winter/components.index` with the external component and
 
 ```kotlin
 dependencies {
-  implementation(project(":api"))
-  implementation(project(":implementation"))
-  annotationProcessor(project(":implementation"))
+    implementation(project(":api"))
+    implementation(project(":implementation"))
+    annotationProcessor(project(":implementation"))
 }
 ```
 
-`@External` is a component stereotype and may be composed on another annotation. An external component without an `@Expose` interface is discovered but has no interface binding generated.
+`@External` is a component stereotype and may be composed on another annotation. An external component without an `@Expose` interface is discovered but has no interface binding generated. See [Exposed APIs and multi-module builds](docs/expose-and-multi-module.md).
 
 ## Extensions and admission
 
@@ -121,6 +133,16 @@ Compile-time policies implement `ComponentCompileInterceptor` and register throu
 
 ## Lifecycle behavior
 
-Winter resolves explicit `@LoadAfter` and `@LoadBefore` dependencies before starting independent work. A `@SyncLoading` component or module waits for preceding parallel work. Component instances are created during INJECTION, before ENABLE handlers run. When a module fails to load, Winter disables modules whose load completed successfully. During shutdown it attempts every disable callback and preserves failures.
+Winter resolves explicit `@LoadAfter` and `@LoadBefore` dependencies before starting independent work. A `@SyncLoading` component or module waits for preceding parallel work. Component instances are created during INJECTION, before ENABLE handlers run. A component whose ENABLE condition is false is not constructed, enabled, or scheduled. When a module fails to load, Winter disables modules whose load completed successfully. An `@OnEnable` method that throws stops the plugin from enabling. During shutdown Winter attempts every disable callback and preserves failures.
 
-`@OnEnable`, `@OnDisable`, `@OnReload`, `@RepeatingTask`, `@ScheduledAt`, and `@Primary` use the component pipeline. `WinterAnnotationProcessor` remains available for migration.
+`@OnEnable`, `@OnDisable`, `@OnReload`, `@RepeatingTask`, `@ScheduledAt`, and `@Primary` use the component pipeline. Lifecycle methods follow component order, and `@OnDisable` the reverse. `ReloadServiceManager.reload()` runs the reload methods and returns the first failure. `WinterAnnotationProcessor` remains available for migration.
+
+## Build Winter
+
+Run Gradle with JDK 21:
+
+```text
+./gradlew spotlessApply build
+```
+
+`spotlessApply` formats the code with [Palantir Java Format](https://github.com/palantir/palantir-java-format); the build fails if anything is unformatted. Shared build settings live in `build-logic`, and versions in `gradle/libs.versions.toml`. Every signature declares `@NotNull` or `@Nullable` from JetBrains annotations.

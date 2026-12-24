@@ -12,7 +12,7 @@
 | `ENABLE` | Run module `onEnable` and plugin `onPluginEnable`. `ComponentModule` evaluates ENABLE admission, creates accepted component instances, and executes component handlers. | Yes |
 | `DISABLE` | Disable loaded modules in reverse order, run `onPluginDisable` when the plugin reached injection, and cancel Paper tasks. | Usually |
 
-`PluginLifecycleInterceptor` observes all five phases and receives before, after, and failure callbacks. `WinterPlugin` provides overridable `onPluginLoad`, `onPluginEnable`, and `onPluginDisable` hooks. Guice injection is unavailable in the load hook.
+`PluginLifecycleInterceptor` observes all five phases and receives before, after, and failure callbacks. `WinterPlugin` provides overridable `onPluginLoad`, `onPluginEnable`, and `onPluginDisable` hooks. Guice injection is unavailable in the load hook, and `getInjector()` returns `null` there.
 
 ## Plugin modules
 
@@ -22,20 +22,20 @@ Implement `PluginModule` and mark the class `@Component` for automatic discovery
 @Component
 @SyncLoading
 public final class DatabaseModule implements PluginModule {
-  @Override
-  public boolean onLoad(final WinterPlugin plugin) {
-    return true;
-  }
+    @Override
+    public boolean onLoad(final WinterPlugin plugin) {
+        return true;
+    }
 
-  @Override
-  public void configure(final Binder binder) {
-    binder.bind(DatabaseClient.class).to(DefaultDatabaseClient.class);
-  }
+    @Override
+    public void configure(final Binder binder) {
+        binder.bind(DatabaseClient.class).to(DefaultDatabaseClient.class);
+    }
 
-  @Override
-  public boolean onEnable(final WinterPlugin plugin) {
-    return true;
-  }
+    @Override
+    public boolean onEnable(final WinterPlugin plugin) {
+        return true;
+    }
 }
 ```
 
@@ -45,10 +45,10 @@ Independent module LOAD and ENABLE work uses virtual threads by default. `@SyncL
 
 ## Component phases
 
-`ComponentPhase` has `LOAD`, `INJECTION`, `ENABLE`, and `DISABLE`. LOAD conditions and both LOAD and INJECTION admission decisions happen before binding. At ENABLE, Winter injects extensions, evaluates ENABLE conditions and admission, then constructs selected component instances during the INJECTION callback phase. It runs ENABLE handlers next. Only enabled components receive DISABLE handler callbacks, in reverse order.
+`ComponentPhase` has `LOAD`, `INJECTION`, `ENABLE`, and `DISABLE`. LOAD conditions and both LOAD and INJECTION admission decisions happen before binding. At ENABLE, Winter injects extensions, evaluates ENABLE conditions and admission, then constructs selected component instances during the INJECTION callback phase. It runs ENABLE handlers next. A component whose ENABLE condition is false is skipped: Winter does not construct it. Only enabled components receive DISABLE handler callbacks, in reverse order.
 
 `ComponentContext.instance()` requires an injector and cannot be called from LOAD admission or LOAD callbacks. A component's constructor can safely request other Guice bindings after the injector exists. A handler can implement `onLoad`, `onInjection`, `onEnable`, and `onDisable`.
 
 ## Failure and cleanup
 
-A failed module LOAD prevents normal startup; Winter disables modules whose load completed. A failed ENABLE prevents the plugin's successful enable hook. Disable continues through later modules and component callbacks while preserving failures. Paper cancels the plugin's scheduled tasks during disable. Own resources acquired during LOAD should be released by the module's `onDisable`, even if the component did not reach ENABLE.
+A failed module LOAD prevents normal startup; Winter disables modules whose load completed. A failed ENABLE, including an `@OnEnable` method that throws, stops the plugin from enabling and `onPluginEnable` does not run. Disable continues through later modules and component callbacks while preserving failures. Paper cancels the plugin's scheduled tasks during disable. Own resources acquired during LOAD should be released by the module's `onDisable`, even if the component did not reach ENABLE.
