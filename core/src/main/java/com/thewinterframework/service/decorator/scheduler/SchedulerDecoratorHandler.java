@@ -1,6 +1,7 @@
 package com.thewinterframework.service.decorator.scheduler;
 
 import com.thewinterframework.component.decorator.ComponentDecoratorHandler;
+import com.thewinterframework.component.meta.ComponentDependencies;
 import com.thewinterframework.component.meta.ComponentDescriptor;
 import com.thewinterframework.plugin.WinterPlugin;
 import com.thewinterframework.service.meta.scheduler.SchedulerMethod;
@@ -27,7 +28,9 @@ public abstract class SchedulerDecoratorHandler<A extends Annotation> implements
             @NotNull Class<?> service, @NotNull A annotation, @NotNull AnnotatedMethodHandle<A> method);
 
     @Override
-    public final void onComponentsEnabled(final @NotNull List<@NotNull ComponentDescriptor> enabled) {
+    public final void onComponentsEnabled(
+            final @NotNull List<@NotNull ComponentDescriptor> enabled,
+            final @NotNull ComponentDependencies dependencies) {
         enabledTypes = enabled.stream().map(ComponentDescriptor::type).collect(Collectors.toUnmodifiableSet());
     }
 

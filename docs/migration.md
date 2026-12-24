@@ -10,14 +10,15 @@ Winter 4 is in development on the `4.0.0` branch.
 4. **Expressions only read:** assignments, loops, lambdas, `new`, and JDK reflection are rejected.
 5. **Custom `ExpressionResolver`:** implement `addContextSupplier`.
 6. **Enable failures stop the plugin:** an `@OnEnable` method that throws used to be logged while the plugin stayed enabled. The plugin now fails to enable. Catch the exception yourself if the failure is acceptable.
-7. **Lifecycle order:** `@OnEnable` and `@OnReload` follow component order, and `@OnDisable` the reverse. They used to follow class names.
-8. **Conditions are honored:** a component with a false `@RequiresExpr` is no longer constructed, enabled, or scheduled. `@RequiresPlugin` now works on Paper, so components it wrongly skipped will start running.
+7. **Lifecycle order:** `@OnEnable` and `@OnReload` run after those of the injected components and otherwise follow component order; `@OnDisable` is the reverse. They used to follow class names. A `@LoadAfter` that only repeats a constructor parameter can go.
+8. **Conditions are honored:** a component with a false `@RequiresExpr` is no longer constructed, enabled, or scheduled. `@RequiresPlugin` now works on Paper, so components it wrongly skipped will start running. Conditions on plugin modules, ignored until now, also apply.
 9. **Inherited methods:** annotated methods of superclasses now run. Remove manual `super` calls that would run them twice.
 10. **Duplicate `@Primary`:** two components for one interface now stop the plugin from loading.
 11. **Addons:** use `configuration` 4.0.0 and `command` 5.0.0. The versions made for Winter 3 are not tested with Winter 4.
 12. **Nullness:** `WinterPlugin.getInjector()` is now `@Nullable`. Java code only sees IDE warnings; Kotlin code must handle `null` to compile.
 13. **Stereotypes:** `@Service`, `@ListenerComponent`, `@ProviderComponent`, and `@ModuleComponent` are no longer deprecated. Keep them where they name the role of a class. `@CommandComponent` from `command` 5.0.0 is now a stereotype too; see [its migration notes](https://github.com/thewinterframework/command/blob/5.0.0/README.md#migration-from-command-4x).
-14. **Custom platform code:** implement `PlatformPluginManager.isPluginInstalled`, `SchedulerMethod.service`, and pass a `Stage` to `ConditionContext`. `ComponentManager.enableDecorators` takes the enabled components, and `ScheduledAtMethod.ParsedScheduledAtTime` and `LifeCycleDecoratorHandler.executeInternally` are gone.
+14. **Custom platform code:** implement `PlatformPluginManager.isPluginInstalled`, `SchedulerMethod.service`, and pass a `Stage` to `ConditionContext`. `ComponentManager.enableDecorators` takes the enabled components and their dependencies, and `ScheduledAtMethod.ParsedScheduledAtTime` and `LifeCycleDecoratorHandler.executeInternally` are gone. `PluginComponentModule` and its generated `ModuleComponentListWire` are gone too; `ComponentMetadataProcessor` already registers every module.
+15. **Component annotations in modules:** `@OnEnable`, `@Primary`, `@HandledBy`, and similar annotations in a `PluginModule` never worked and are now a compile error.
 
 ## From Winter 2 to Winter 3
 

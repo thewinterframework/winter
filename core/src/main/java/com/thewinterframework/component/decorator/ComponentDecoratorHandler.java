@@ -4,6 +4,7 @@ import com.google.inject.Binder;
 import com.thewinterframework.component.admission.ComponentDecision;
 import com.thewinterframework.component.context.ComponentContext;
 import com.thewinterframework.component.lifecycle.ComponentPhase;
+import com.thewinterframework.component.meta.ComponentDependencies;
 import com.thewinterframework.component.meta.ComponentDescriptor;
 import com.thewinterframework.plugin.WinterPlugin;
 import com.thewinterframework.utils.reflect.AnnotatedMethodHandle;
@@ -47,8 +48,11 @@ public interface ComponentDecoratorHandler<A extends Annotation> {
      * must not run callbacks for any other component.
      *
      * @param enabled the enabled components
+     * @param dependencies what each component receives by injection
      */
-    default void onComponentsEnabled(final @NotNull List<@NotNull ComponentDescriptor> enabled) {}
+    default void onComponentsEnabled(
+            final @NotNull List<@NotNull ComponentDescriptor> enabled,
+            final @NotNull ComponentDependencies dependencies) {}
 
     default void onPluginEnable(final @NotNull WinterPlugin plugin) {}
 

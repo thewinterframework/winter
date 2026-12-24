@@ -7,6 +7,7 @@ import com.thewinterframework.component.decorator.ComponentDecorator;
 import com.thewinterframework.component.decorator.ComponentDecoratorHandler;
 import com.thewinterframework.component.interceptor.ComponentInterceptor;
 import com.thewinterframework.component.lifecycle.ComponentPhase;
+import com.thewinterframework.component.meta.ComponentDependencies;
 import com.thewinterframework.component.meta.ComponentDescriptor;
 import com.thewinterframework.plugin.WinterPlugin;
 import com.thewinterframework.service.decorator.lifecycle.OnReloadDecoratorHandler;
@@ -181,8 +182,10 @@ public class ComponentManager {
     }
 
     public void enableDecorators(
-            final @NotNull WinterPlugin plugin, final @NotNull List<@NotNull ComponentDescriptor> enabled) {
-        decorators.values().forEach(handler -> handler.onComponentsEnabled(enabled));
+            final @NotNull WinterPlugin plugin,
+            final @NotNull List<@NotNull ComponentDescriptor> enabled,
+            final @NotNull ComponentDependencies dependencies) {
+        decorators.values().forEach(handler -> handler.onComponentsEnabled(enabled, dependencies));
         decorators.values().forEach(handler -> handler.onPluginEnable(plugin));
     }
 

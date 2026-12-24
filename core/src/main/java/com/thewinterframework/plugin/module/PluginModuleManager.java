@@ -7,7 +7,10 @@ import com.thewinterframework.component.meta.SyncLoadingIndex;
 import com.thewinterframework.plugin.WinterDiagnostics;
 import com.thewinterframework.plugin.WinterPlugin;
 import com.thewinterframework.processor.WinterProcessor;
+import com.thewinterframework.processor.wire.WiredClasses;
 import com.thewinterframework.utils.graph.DfsGraph;
+import com.thewinterframework.wire.condition.Conditions;
+import com.thewinterframework.wire.condition.context.ConditionContext;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -38,6 +41,7 @@ public class PluginModuleManager implements Iterable<Class<? extends PluginModul
     private final @NotNull DfsGraph<Class<? extends PluginModule>> moduleGraph = new DfsGraph<>();
     private final @NotNull Set<Class<? extends PluginModule>> expandedModules = new HashSet<>();
     private final @NotNull Set<Class<? extends PluginModule>> expandingModules = new HashSet<>();
+    private final @NotNull Set<Class<? extends PluginModule>> rejectedModules = new HashSet<>();
     private final @NotNull Set<Class<? extends PluginModule>> loadedModules = ConcurrentHashMap.newKeySet();
     private final @NotNull ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
     private boolean alreadyLoaded;
@@ -55,7 +59,7 @@ public class PluginModuleManager implements Iterable<Class<? extends PluginModul
         }
 
         try {
-            final var providers = WinterProcessor.getModuleProvider(plugin).getWiredClasses();
+            final var providers = WiredClasses.load(WinterProcessor.getModuleProvider(plugin), plugin);
             for (final var provider : providers) {
                 if (!registerModule((Class<? extends PluginModule>) provider)) {
                     logger.error("Failed to register module {}", provider.getCanonicalName());
@@ -77,8 +81,20 @@ public class PluginModuleManager implements Iterable<Class<? extends PluginModul
             return false;
         }
 
+        if (rejectedModules.contains(moduleType)) {
+            return true;
+        }
         var module = registeredModules.get(moduleType);
         if (module == null) {
+            final var accepted = matchesConditions(moduleType, Stage.LOAD);
+            if (accepted == null) {
+                return false;
+            }
+            if (!accepted) {
+                logger.debug("Skipped module {} (condition failed)", moduleType.getName());
+                rejectedModules.add(moduleType);
+                return true;
+            }
             module = createInstance(moduleType);
             if (module == null) {
                 return false;
@@ -96,6 +112,13 @@ public class PluginModuleManager implements Iterable<Class<? extends PluginModul
                 if (!registerModule(dependency)) {
                     return registrationFailure(dependency, moduleType);
                 }
+                if (rejectedModules.contains(dependency)) {
+                    logger.error(
+                            "Module {} depends on {}, whose condition is false. Give both the same condition",
+                            moduleType.getName(),
+                            dependency.getName());
+                    return false;
+                }
                 moduleGraph.addAfter(moduleType, dependency);
             }
 
@@ -103,7 +126,9 @@ public class PluginModuleManager implements Iterable<Class<? extends PluginModul
                 if (!registerModule(after)) {
                     return registrationFailure(after, moduleType);
                 }
-                moduleGraph.addBefore(moduleType, after);
+                if (!rejectedModules.contains(after)) {
+                    moduleGraph.addBefore(moduleType, after);
+                }
             }
 
             if (ComponentDescriptor.isComponent(moduleType)) {
@@ -114,7 +139,9 @@ public class PluginModuleManager implements Iterable<Class<? extends PluginModul
                         if (!registerModule(dependencyType)) {
                             return registrationFailure(dependencyType, moduleType);
                         }
-                        moduleGraph.addAfter(moduleType, dependencyType);
+                        if (!rejectedModules.contains(dependencyType)) {
+                            moduleGraph.addAfter(moduleType, dependencyType);
+                        }
                     }
                 }
                 for (final var after : descriptor.before()) {
@@ -123,7 +150,9 @@ public class PluginModuleManager implements Iterable<Class<? extends PluginModul
                         if (!registerModule(afterType)) {
                             return registrationFailure(afterType, moduleType);
                         }
-                        moduleGraph.addBefore(moduleType, afterType);
+                        if (!rejectedModules.contains(afterType)) {
+                            moduleGraph.addBefore(moduleType, afterType);
+                        }
                     }
                 }
             }
@@ -166,7 +195,34 @@ public class PluginModuleManager implements Iterable<Class<? extends PluginModul
     }
 
     public boolean enableModules() {
-        return alreadyLoaded && !disabled && runModules(ModulePhase.ENABLE, orderedModules());
+        if (!alreadyLoaded || disabled) {
+            return false;
+        }
+        final var enabled = new ArrayList<Class<? extends PluginModule>>();
+        for (final var moduleType : orderedModules()) {
+            final var accepted = matchesConditions(moduleType, Stage.ENABLE);
+            if (accepted == null) {
+                return false;
+            }
+            if (accepted) {
+                enabled.add(moduleType);
+            } else {
+                logger.debug("Skipped enabling module {} (condition failed)", moduleType.getName());
+            }
+        }
+        return runModules(ModulePhase.ENABLE, enabled);
+    }
+
+    /** Returns {@code null}, after logging why, when a condition cannot be evaluated. */
+    private @Nullable Boolean matchesConditions(
+            final @NotNull Class<? extends PluginModule> moduleType, final @NotNull Stage stage) {
+        try {
+            final var injector = stage == Stage.LOAD ? null : plugin.getInjector();
+            return Conditions.match(moduleType, new ConditionContext(plugin, moduleType, stage), injector);
+        } catch (final Exception exception) {
+            logger.error("Failed to evaluate the conditions of module {}", moduleType.getName(), exception);
+            return null;
+        }
     }
 
     public boolean disableModules() {

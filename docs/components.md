@@ -41,7 +41,9 @@ public final class StatusEndpoint {
 
 ## Ordering and concurrency
 
-Dependency edges take precedence over numeric priority. Winter rejects self-dependencies, duplicate components, and cycles. An edge to a component not present in this plugin's accepted set has no ordering effect.
+A component starts after the components that it receives by constructor or field injection, and stops before them. This also works through interfaces, `@Provides` methods, and classes that are not components. You only need `@LoadAfter` and `@LoadBefore` for an order that injection does not show; they win if they contradict an injected dependency. An injected `Provider<T>` adds no order, and components that inject each other keep component order. Injection order applies from ENABLE, because LOAD runs before the injector exists.
+
+Both kinds of dependency take precedence over numeric priority. Winter rejects self-dependencies, duplicate components, and cycles between explicit edges. An edge to a component not present in this plugin's accepted set has no ordering effect.
 
 Independent components run lifecycle phases on Java 21 virtual threads by default. A synchronous component waits for earlier work and then runs on the lifecycle thread. The compiler marks direct references to `org.bukkit`, `io.papermc.paper`, and `com.destroystokyo.paper` synchronous, and also marks Bukkit `Listener` implementations. It cannot inspect indirect calls through your own service. Add `@SyncLoading` whenever such a call could reach unsafe server state.
 

@@ -8,6 +8,7 @@ import com.thewinterframework.plugin.module.Stage;
 import com.thewinterframework.processor.clazz.ClassWireProcessor;
 import com.thewinterframework.processor.module.ProcessorModule;
 import com.thewinterframework.processor.wire.ClassListWire;
+import com.thewinterframework.wire.condition.Conditions;
 import com.thewinterframework.wire.condition.annotation.Requires;
 import com.thewinterframework.wire.condition.context.ConditionContext;
 import java.lang.annotation.Annotation;
@@ -51,22 +52,7 @@ public abstract class AbstractProcessorModule implements ProcessorModule {
             final @NotNull ConditionContext context,
             final @Nullable Injector injector)
             throws Exception {
-        for (final var annotation : componentClass.getAnnotations()) {
-            final var conditional = annotation.annotationType().getAnnotation(Requires.class);
-            if (conditional != null) {
-                final var componentClazz = conditional.value();
-                final var conditionEvaluator = targetStage == Stage.LOAD
-                        ? componentClazz.getDeclaredConstructor().newInstance()
-                        : injector.getInstance(componentClazz);
-
-                if (conditionEvaluator.appliesTo(targetStage)) {
-                    if (!conditionEvaluator.matches(context, annotation)) {
-                        return false;
-                    }
-                }
-            }
-        }
-        return true;
+        return Conditions.match(componentClass, context, injector);
     }
 
     /** Checks whether a component has a condition that is evaluated at a stage. */

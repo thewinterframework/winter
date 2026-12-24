@@ -15,6 +15,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import javax.tools.DiagnosticCollector;
+import javax.tools.JavaFileObject;
 import javax.tools.ToolProvider;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
@@ -109,6 +111,117 @@ class PluginRuntimeTest {
 
         assertTrue(plugin.load() && plugin.enable());
         assertEquals(List.of("module", "provider", "service"), events());
+    }
+
+    @Test
+    void injectedComponentsStartFirstAndStopLast() throws Exception {
+        final var plugin = plugin("""
+        public interface Store { }
+        """, """
+        @Component @Primary(Store.class) public class ZStore implements Store { @OnEnable public void open() { EVENTS.add("store open"); } @OnDisable public void close() { EVENTS.add("store closed"); } }
+        """, """
+        @Component public class YCache { @Inject public YCache(Store store) { } }
+        """, """
+        @Component public class ARepository { @Inject public ARepository(YCache cache) { } @OnEnable public void open() { EVENTS.add("repository open"); } @OnDisable public void close() { EVENTS.add("repository closed"); } }
+        """);
+        assertTrue(plugin.load() && plugin.enable() && plugin.disable());
+        assertEquals(List.of("store open", "repository open", "repository closed", "store closed"), events());
+    }
+
+    @Test
+    void explicitOrderWinsOverAnInjectedDependency() throws Exception {
+        final var plugin = plugin("""
+        @Component public class Store { @OnEnable public void open() { EVENTS.add("store open"); } @OnDisable public void close() { EVENTS.add("store closed"); } }
+        """, """
+        @Component @LoadBefore(Store.class) public class Warmup { @Inject public Warmup(Store store) { } @OnEnable public void open() { EVENTS.add("warmup open"); } @OnDisable public void close() { EVENTS.add("warmup closed"); } }
+        """);
+        assertTrue(plugin.load() && plugin.enable() && plugin.disable());
+        assertEquals(List.of("warmup open", "store open", "store closed", "warmup closed"), events());
+    }
+
+    @Test
+    void componentsThatInjectEachOtherStillStart() throws Exception {
+        final var plugin = plugin("""
+        public interface Left { }
+        """, """
+        @Component @Primary(Left.class) public class DefaultLeft implements Left { @Inject public DefaultLeft(Right right) { } @OnEnable public void open() { EVENTS.add("left open"); } @OnDisable public void close() { EVENTS.add("left closed"); } }
+        """, """
+        @Component public class Right { @Inject public Right(Left left) { } @OnEnable public void open() { EVENTS.add("right open"); } @OnDisable public void close() { EVENTS.add("right closed"); } }
+        """);
+        assertTrue(plugin.load() && plugin.enable() && plugin.disable());
+        assertEquals(4, events().size());
+    }
+
+    @Test
+    void aComponentMayExtendAClassOfAMissingPlugin() throws Exception {
+        final var plugin = plugin("public abstract class Expansion { }", """
+        @Component @RequiresPlugin("PlaceholderAPI") public class Hook extends Expansion { @OnEnable public void open() { EVENTS.add("hook open"); } @OnDisable public void close() { EVENTS.add("hook closed"); } }
+        """, """
+        @Component public class Other { @OnEnable public void open() { EVENTS.add("other open"); } @OnDisable public void close() { EVENTS.add("other closed"); } }
+        """);
+        removeCompiledClass("Expansion");
+
+        assertTrue(plugin.load() && plugin.enable() && plugin.disable());
+        assertEquals(List.of("other open", "other closed"), events());
+    }
+
+    @Test
+    void aMissingClassWithoutRequiresPluginStopsTheLoad() throws Exception {
+        final var plugin =
+                plugin("public abstract class Expansion { }", "@Component public class Hook extends Expansion { }");
+        removeCompiledClass("Expansion");
+
+        assertFalse(plugin.load());
+    }
+
+    @Test
+    void conditionsApplyToModules() throws Exception {
+        final var plugin = plugin("""
+        @com.thewinterframework.module.annotation.ModuleComponent @RequiresPlugin("Missing")
+        public class NeedsPlugin implements com.thewinterframework.plugin.module.PluginModule {
+          @Override public boolean onEnable(com.thewinterframework.plugin.WinterPlugin plugin) { EVENTS.add("needs plugin"); return true; }
+        }
+        """, """
+        @com.thewinterframework.module.annotation.ModuleComponent @RequiresExpr("false")
+        public class Off implements com.thewinterframework.plugin.module.PluginModule {
+          @Override public boolean onEnable(com.thewinterframework.plugin.WinterPlugin plugin) { EVENTS.add("off"); return true; }
+        }
+        """, """
+        @com.thewinterframework.module.annotation.ModuleComponent @RequiresExpr("true") @LoadBefore({NeedsPlugin.class, Off.class})
+        public class On implements com.thewinterframework.plugin.module.PluginModule {
+          @Override public boolean onEnable(com.thewinterframework.plugin.WinterPlugin plugin) { EVENTS.add("on"); return true; }
+        }
+        """);
+        assertTrue(plugin.load() && plugin.enable() && plugin.disable());
+        assertEquals(List.of("on"), events());
+    }
+
+    @Test
+    void aModuleCannotDependOnASkippedModule() throws Exception {
+        final var plugin = plugin("""
+        @com.thewinterframework.module.annotation.ModuleComponent @RequiresPlugin("Missing")
+        public class Bridge implements com.thewinterframework.plugin.module.PluginModule {
+          @Override public boolean onEnable(com.thewinterframework.plugin.WinterPlugin plugin) { EVENTS.add("bridge"); return true; }
+        }
+        """, """
+        @com.thewinterframework.module.annotation.ModuleComponent
+        public class Feature implements com.thewinterframework.plugin.module.PluginModule {
+          @Override public java.util.List<Class<? extends com.thewinterframework.plugin.module.PluginModule>> depends(com.thewinterframework.plugin.WinterPlugin plugin) { return java.util.List.of(Bridge.class); }
+        }
+        """);
+        assertFalse(plugin.load());
+    }
+
+    @Test
+    void componentAnnotationsInAModuleDoNotCompile() {
+        final var failure = assertThrows(AssertionError.class, () -> plugin("""
+        @com.thewinterframework.module.annotation.ModuleComponent
+        public class Broken implements com.thewinterframework.plugin.module.PluginModule {
+          @OnEnable public void start() { }
+        }
+        """));
+
+        assertTrue(failure.getMessage().contains("@OnEnable has no effect in a PluginModule"), failure.getMessage());
     }
 
     @Test
@@ -316,6 +429,16 @@ class PluginRuntimeTest {
         """.formatted(annotations, name);
     }
 
+    /** Leaves the plugin as it is on a server without the plugin that provides the class. */
+    private void removeCompiledClass(final @NotNull String name) throws Exception {
+        try (final var files = Files.walk(directory)) {
+            for (final var file :
+                    files.filter(path -> path.endsWith(name + ".class")).toList()) {
+                Files.delete(file);
+            }
+        }
+    }
+
     private @NotNull TestWinterPlugin plugin(final @NotNull String first, final String @NotNull ... others)
             throws Exception {
         final var hasProperties = first.startsWith("winter.");
@@ -340,11 +463,12 @@ class PluginRuntimeTest {
         }
 
         final var compiler = ToolProvider.getSystemJavaCompiler();
+        final var diagnostics = new DiagnosticCollector<JavaFileObject>();
         try (final var manager = compiler.getStandardFileManager(null, null, StandardCharsets.UTF_8)) {
             final var task = compiler.getTask(
                     null,
                     manager,
-                    null,
+                    diagnostics,
                     List.of(
                             "-classpath",
                             System.getProperty("java.class.path"),
@@ -354,7 +478,10 @@ class PluginRuntimeTest {
                     null,
                     manager.getJavaFileObjectsFromPaths(files));
             task.setProcessors(List.of(new ExposeAnnotationProcessorAPI(), new WinterProcessor()));
-            assertEquals(Boolean.TRUE, task.call());
+            assertEquals(
+                    Boolean.TRUE,
+                    task.call(),
+                    () -> diagnostics.getDiagnostics().toString());
         }
         final var loader = new URLClassLoader(
                 new URL[] {output.toUri().toURL()}, getClass().getClassLoader());

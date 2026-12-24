@@ -39,7 +39,7 @@ public final class DatabaseModule implements PluginModule {
 }
 ```
 
-`depends(plugin)` returns modules that must run before this one. `before(plugin)` returns modules that must run after this one. Component modules may also use `@LoadAfter` and `@LoadBefore` for module-to-module edges. A module must have an accessible no-argument constructor because Winter creates it before the injector exists. Injected fields become available after `injectModules`, not in `onLoad` or `configure`.
+`depends(plugin)` returns modules that must run before this one. `before(plugin)` returns modules that must run after this one. Component modules may also use `@LoadAfter` and `@LoadBefore` for module-to-module edges. A module must have an accessible no-argument constructor because Winter creates it before the injector exists. Injected fields become available after `injectModules`, not in `onLoad` or `configure`. Modules support [conditions](conditions-and-decorators.md), but not component annotations such as `@OnEnable`, `@RepeatingTask`, `@Primary`, or `@HandledBy`; those are a compile error.
 
 Independent module LOAD and ENABLE work uses virtual threads by default. `@SyncLoading` and the compile-time Bukkit/Paper source scan make a module synchronous. Synchronous work waits for earlier asynchronous work. DISABLE runs in reverse order, attempts each loaded module, and closes the module executor.
 

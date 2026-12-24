@@ -11,7 +11,11 @@ public final class EconomyBridge {
 }
 ```
 
-`@RequiresPlugin` checks twice: at LOAD the plugin must be installed, and at ENABLE it must be running. If it is installed but not running, Winter skips the component and logs a warning, so declare it as a dependency that loads first. A failed LOAD condition prevents registration and binding. `@RequiresExpr("settings.enabled")` evaluates a JEXL boolean expression during ENABLE, after the injector exists. A failed ENABLE condition leaves the class bound, but Winter does not construct it, call its lifecycle methods, or schedule its tasks. It is still constructed if another component injects it.
+`@RequiresPlugin` checks twice: at LOAD the plugin must be installed, and at ENABLE it must be running. If it is installed but not running, Winter skips the component and logs a warning, so declare it as a dependency that loads first. A failed LOAD condition prevents registration and binding. A class whose plugin is not installed is not even loaded, so it may extend or implement a class of that plugin. `@RequiresExpr("settings.enabled")` evaluates a JEXL boolean expression during ENABLE, after the injector exists. A failed ENABLE condition leaves the class bound, but Winter does not construct it, call its lifecycle methods, or schedule its tasks. It is still constructed if another component injects it.
+
+Conditions also work on plugin modules. A module with a failed LOAD condition is not created and its bindings do not exist; a module that `depends` on it stops the plugin with an error. A module with a failed ENABLE condition keeps its bindings and only skips `onEnable`.
+
+A custom condition is evaluated after its class is loaded. If the class extends something from another plugin, use `@RequiresPlugin` too.
 
 Create a condition by annotating your annotation type with `@Requires(MyCondition.class)` and implementing `ComponentCondition`:
 
@@ -35,11 +39,11 @@ LOAD conditions are constructed reflectively because Guice does not yet exist. E
 
 ## Built-in lifecycle decorators
 
-`@OnEnable` and `@OnDisable` mark component methods for plugin enable and disable callbacks. `@OnReload` adds a method to `ReloadServiceManager.reload()`; code can also add a `Runnable` through `addOnReload`, even if no component declares `@OnReload`. A reload stops at the first failure and returns it, so check `reload().result()` before you tell the user that it worked. These methods follow component order (`@LoadAfter`, `@LoadBefore`, `@ComponentPriority`), and `@OnDisable` runs in reverse. The `after`/`before` arrays add constraints for a single method; constraints that contradict each other fail as a cycle. Methods inherited from a superclass also run, unless the component overrides them without the annotation.
+`@OnEnable` and `@OnDisable` mark component methods for plugin enable and disable callbacks. `@OnReload` adds a method to `ReloadServiceManager.reload()`; code can also add a `Runnable` through `addOnReload`, even if no component declares `@OnReload`. A reload stops at the first failure and returns it, so check `reload().result()` before you tell the user that it worked. These methods follow component order (injected dependencies, `@LoadAfter`, `@LoadBefore`, `@ComponentPriority`), and `@OnDisable` runs in reverse. The `after`/`before` arrays add constraints for a single method; constraints that contradict each other fail as a cycle. Methods inherited from a superclass also run, unless the component overrides them without the annotation.
 
 If an `@OnEnable` method throws, the plugin fails to enable. If an `@OnDisable` method throws, the remaining ones still run and the failure is reported at the end.
 
-Lifecycle annotations are method decorators, so the containing class still needs `@Component` or a component stereotype.
+Lifecycle annotations are method decorators, so the containing class still needs `@Component` or a component stereotype. They do not compile in a `PluginModule`, which overrides `onEnable` and `onDisable` instead.
 
 ```java
 @Component

@@ -11,11 +11,13 @@ import com.thewinterframework.component.context.ComponentContext;
 import com.thewinterframework.component.handler.ComponentHandler;
 import com.thewinterframework.component.interceptor.ComponentInterceptor;
 import com.thewinterframework.component.lifecycle.ComponentPhase;
+import com.thewinterframework.component.meta.ComponentDependencies;
 import com.thewinterframework.component.meta.ComponentDescriptor;
 import com.thewinterframework.component.meta.ComponentOrder;
 import com.thewinterframework.plugin.WinterDiagnostics;
 import com.thewinterframework.plugin.WinterPlugin;
 import com.thewinterframework.plugin.module.Stage;
+import com.thewinterframework.processor.wire.WiredClasses;
 import com.thewinterframework.service.ReloadServiceManager;
 import com.thewinterframework.wire.condition.context.ConditionContext;
 import com.thewinterframework.wire.module.AbstractProcessorModule;
@@ -59,6 +61,7 @@ public final class ComponentModule extends AbstractProcessorModule {
     private final @NotNull ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
     private @NotNull List<ComponentDescriptor> components = List.of();
     private @NotNull List<ComponentDescriptor> enabledComponents = List.of();
+    private @NotNull ComponentDependencies dependencies = ComponentDependencies.NONE;
 
     public ComponentModule() {
         super(Component.class);
@@ -79,7 +82,7 @@ public final class ComponentModule extends AbstractProcessorModule {
         discoverExtensions(plugin);
 
         final var discovered = new ArrayList<ComponentDescriptor>();
-        for (final var componentType : wire.getWiredClasses()) {
+        for (final var componentType : WiredClasses.load(wire, plugin)) {
             final var descriptor = ComponentDescriptor.from(componentType);
             final var context = new ConditionContext(plugin, componentType, Stage.LOAD);
             if (!evaluateConditions(componentType, Stage.LOAD, context, null)) {
@@ -143,10 +146,12 @@ public final class ComponentModule extends AbstractProcessorModule {
             }
         }
 
-        enabledComponents = List.copyOf(enabled);
+        // Resolved from every component: a skipped one may still connect two enabled ones.
+        dependencies = ComponentDependencies.resolve(plugin.getInjector(), components);
+        enabledComponents = dependencies.order(enabled);
         runPhase(plugin, ComponentPhase.INJECTION, enabledComponents);
         runPhase(plugin, ComponentPhase.ENABLE, enabledComponents);
-        componentManager.enableDecorators(plugin, enabledComponents);
+        componentManager.enableDecorators(plugin, enabledComponents, dependencies);
         WinterDiagnostics.log(plugin, "Enabled {} components", enabled.size());
         return true;
     }
@@ -281,13 +286,14 @@ public final class ComponentModule extends AbstractProcessorModule {
     private @NotNull Set<Class<?>> componentDependencies(
             final @NotNull ComponentDescriptor component,
             final @NotNull Collection<ComponentDescriptor> allComponents) {
-        final var dependencies = new HashSet<>(component.after());
+        final var required = new HashSet<>(component.after());
+        required.addAll(dependencies.of(component.type()));
         for (final var candidate : allComponents) {
             if (candidate.before().contains(component.type())) {
-                dependencies.add(candidate.type());
+                required.add(candidate.type());
             }
         }
-        return dependencies;
+        return required;
     }
 
     private void executeComponent(

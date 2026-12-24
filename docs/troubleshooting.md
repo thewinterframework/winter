@@ -19,6 +19,7 @@ Start by identifying the phase: Java compilation, generated metadata discovery, 
 | `@RequiresExpr` evaluates unexpectedly | Ensure the expression context exists before ENABLE and resolves to `Boolean.TRUE`. YAML contexts are added when the corresponding `YamlConfig` is created. |
 | YAML binding or resource fails | Add `@FileName` to a field/parameter, include the matching `.yml` resource, and check the plugin data directory and YAML syntax. |
 | `Lifecycle method ... failed` | The named `@OnEnable` or `@OnDisable` method threw; the cause follows in the log. |
+| `Class ... is missing` when loading | A component uses a class of a plugin that is not installed; add `@RequiresPlugin` to that component. |
 | `Cycle detected` when enabling | An `after`/`before` on a lifecycle method contradicts `@LoadAfter`/`@LoadBefore`; remove one. |
 | Timed method never runs | Verify the containing component was enabled, expressions resolve to valid values, `TimeUnit` names such as `SECONDS`/`MILLIS` are used, and `getZoneId()` is correct for `@ScheduledAt`. |
 

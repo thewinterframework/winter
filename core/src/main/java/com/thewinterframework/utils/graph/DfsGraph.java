@@ -1,5 +1,6 @@
 package com.thewinterframework.utils.graph;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -32,6 +33,34 @@ public class DfsGraph<T> implements Iterable<T> {
     }
 
     /** Declares that {@code before} must precede {@code after}. */
+    /**
+     * Adds an edge like {@link #addAfter}, unless an existing path already orders the nodes the other way.
+     *
+     * @param after the node that should come later
+     * @param before the node that should come earlier
+     */
+    public void addAfterUnlessCycle(final @NotNull T after, final @NotNull T before) {
+        if (!dependsOn(before, after)) {
+            addAfter(after, before);
+        }
+    }
+
+    private boolean dependsOn(final @NotNull T node, final @NotNull T dependency) {
+        final var visited = new HashSet<T>();
+        final var pending = new ArrayDeque<T>();
+        pending.add(node);
+        while (!pending.isEmpty()) {
+            final var current = pending.remove();
+            if (current.equals(dependency)) {
+                return true;
+            }
+            if (visited.add(current)) {
+                pending.addAll(dependencies.getOrDefault(current, Set.of()));
+            }
+        }
+        return false;
+    }
+
     public void addBefore(final @NotNull T before, final @NotNull T after) {
         addAfter(after, before);
     }

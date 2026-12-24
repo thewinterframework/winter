@@ -9,7 +9,10 @@ import com.thewinterframework.component.ExternalBindingsModule;
 import com.thewinterframework.component.admission.ComponentDecision;
 import com.thewinterframework.component.annotation.Component;
 import com.thewinterframework.component.annotation.External;
+import com.thewinterframework.component.annotation.HandledBy;
+import com.thewinterframework.component.annotation.InterceptedBy;
 import com.thewinterframework.component.annotation.SyncLoading;
+import com.thewinterframework.component.decorator.ComponentDecorator;
 import com.thewinterframework.component.meta.SyncLoadingIndex;
 import com.thewinterframework.plugin.module.PluginModule;
 import com.thewinterframework.processor.WinterProcessor;
@@ -38,6 +41,8 @@ import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.TypeMirror;
+import javax.lang.model.util.ElementFilter;
+import javax.tools.Diagnostic;
 import javax.tools.StandardLocation;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -49,6 +54,12 @@ public final class ComponentMetadataProcessor {
     private static final @NotNull String COMPONENT_ENTRY = "component:";
     private static final @NotNull String MODULE_ENTRY = "module:";
     public static final @NotNull String BINDING_ENTRY = "binding:";
+
+    private static final @NotNull Set<String> COMPONENT_EXTENSIONS = Set.of(
+            HandledBy.class.getCanonicalName(),
+            HandledBy.List.class.getCanonicalName(),
+            InterceptedBy.class.getCanonicalName(),
+            InterceptedBy.List.class.getCanonicalName());
 
     private final @NotNull Set<String> localComponents = new LinkedHashSet<>();
     private final @NotNull Set<String> localModules = new LinkedHashSet<>();
@@ -82,7 +93,7 @@ public final class ComponentMetadataProcessor {
         context.wireModule(ComponentModule.class);
         final var classes =
                 allComponents.stream().sorted().map(name -> name + ".class").toList();
-        WinterProcessor.writeClassWire(
+        WinterProcessor.writePluginClassWire(
                 context,
                 com.thewinterframework.processor.clazz.ClassWireProcessor.wiredClassName(Component.class),
                 context.getWinterModulePackageString(),
@@ -100,6 +111,9 @@ public final class ComponentMetadataProcessor {
     private void scanElement(final @NotNull ProcessingEnvironment environment, final @NotNull Element element) {
         if (element instanceof final TypeElement type
                 && (type.getKind() == ElementKind.CLASS || type.getKind() == ElementKind.RECORD)) {
+            if (isPluginModule(environment, type)) {
+                rejectComponentAnnotations(environment, type);
+            }
             if (findComponentAnnotation(type) != null) {
                 if (validate(environment, type) && admitted(environment, type)) {
                     register(environment, type);
@@ -112,6 +126,49 @@ public final class ComponentMetadataProcessor {
         element.getEnclosedElements().stream()
                 .filter(child -> child.getKind().isClass() || child.getKind().isInterface())
                 .forEach(child -> scanElement(environment, child));
+    }
+
+    /** Winter runs modules by itself, so annotations that only components process would silently do nothing. */
+    private void rejectComponentAnnotations(
+            final @NotNull ProcessingEnvironment environment, final @NotNull TypeElement module) {
+        for (final var annotation : module.getAnnotationMirrors()) {
+            if (isComponentDecorator(annotation) || COMPONENT_EXTENSIONS.contains(nameOf(annotation))) {
+                rejectComponentAnnotation(environment, annotation, module);
+            }
+        }
+        for (final var method : ElementFilter.methodsIn(module.getEnclosedElements())) {
+            for (final var annotation : method.getAnnotationMirrors()) {
+                if (isComponentDecorator(annotation)) {
+                    rejectComponentAnnotation(environment, annotation, method);
+                }
+            }
+        }
+    }
+
+    private static void rejectComponentAnnotation(
+            final @NotNull ProcessingEnvironment environment,
+            final @NotNull AnnotationMirror annotation,
+            final @NotNull Element element) {
+        final var name = annotation.getAnnotationType().asElement().getSimpleName();
+        environment
+                .getMessager()
+                .printMessage(
+                        Diagnostic.Kind.ERROR,
+                        "@" + name + " has no effect in a PluginModule. Override the module's own methods"
+                                + " or move it to a component",
+                        element,
+                        annotation);
+    }
+
+    private static boolean isComponentDecorator(final @NotNull AnnotationMirror annotation) {
+        return annotation.getAnnotationType().asElement().getAnnotationMirrors().stream()
+                .anyMatch(meta -> nameOf(meta).equals(ComponentDecorator.class.getCanonicalName()));
+    }
+
+    private static @NotNull String nameOf(final @NotNull AnnotationMirror annotation) {
+        return ((TypeElement) annotation.getAnnotationType().asElement())
+                .getQualifiedName()
+                .toString();
     }
 
     private boolean isPluginModule(final @NotNull ProcessingEnvironment environment, final @NotNull TypeElement type) {

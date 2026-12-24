@@ -52,7 +52,7 @@ Implement `ComponentCompileInterceptor.decide(ProcessingEnvironment, TypeElement
 
 ## Component decorators
 
-Mark an annotation with `@ComponentDecorator(MyHandler.class)`. A `ComponentDecoratorHandler<A>` can reject components at admission, discover type/method annotations, configure Guice, and respond to plugin load/enable/disable. `onComponentsEnabled` receives the components that passed their ENABLE conditions, in component order, before `onPluginEnable`. Its `getAnnotationType()` must return the decorated annotation type. See [Conditions and decorators](conditions-and-decorators.md) for a complete declaration.
+Mark an annotation with `@ComponentDecorator(MyHandler.class)`. A `ComponentDecoratorHandler<A>` can reject components at admission, discover type/method annotations, configure Guice, and respond to plugin load/enable/disable. `onComponentsEnabled` receives the components that passed their ENABLE conditions, in component order, and what each one receives by injection, before `onPluginEnable`. Its `getAnnotationType()` must return the decorated annotation type. See [Conditions and decorators](conditions-and-decorators.md) for a complete declaration.
 
 ## Plugin lifecycle interceptors
 

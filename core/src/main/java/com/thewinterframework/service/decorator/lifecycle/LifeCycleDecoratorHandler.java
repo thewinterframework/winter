@@ -3,6 +3,7 @@ package com.thewinterframework.service.decorator.lifecycle;
 import com.google.common.collect.HashMultimap;
 import com.google.common.collect.Multimap;
 import com.thewinterframework.component.decorator.ComponentDecoratorHandler;
+import com.thewinterframework.component.meta.ComponentDependencies;
 import com.thewinterframework.component.meta.ComponentDescriptor;
 import com.thewinterframework.plugin.WinterPlugin;
 import com.thewinterframework.service.meta.lifecycle.LifeCycleMethod;
@@ -15,6 +16,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiConsumer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -57,25 +59,36 @@ public abstract class LifeCycleDecoratorHandler<A extends Annotation> implements
     }
 
     @Override
-    public final void onComponentsEnabled(final @NotNull List<@NotNull ComponentDescriptor> enabled) {
+    public final void onComponentsEnabled(
+            final @NotNull List<@NotNull ComponentDescriptor> enabled,
+            final @NotNull ComponentDependencies dependencies) {
         enabledPositions.clear();
         enabledKnown = true;
         for (var index = 0; index < enabled.size(); index++) {
             final var component = enabled.get(index);
             enabledPositions.put(component.type(), reversed() ? -index : index);
-            component.after().forEach(dependency -> addComponentEdge(dependency, component.type()));
-            component.before().forEach(dependent -> addComponentEdge(component.type(), dependent));
+            component.after().forEach(dependency -> addComponentEdge(dependency, component.type(), graph::addAfter));
+            component.before().forEach(dependent -> addComponentEdge(component.type(), dependent, graph::addAfter));
+        }
+        // Last, so that explicit order wins over an injected dependency that contradicts it.
+        for (final var component : enabled) {
+            dependencies
+                    .of(component.type())
+                    .forEach(dependency -> addComponentEdge(dependency, component.type(), graph::addAfterUnlessCycle));
         }
         // A cycle must stop startup; found at shutdown, it would leave every component open.
         orderedMethods();
     }
 
-    private void addComponentEdge(final @NotNull Class<?> first, final @NotNull Class<?> second) {
+    private void addComponentEdge(
+            final @NotNull Class<?> first,
+            final @NotNull Class<?> second,
+            final @NotNull BiConsumer<LifeCycleMethod, LifeCycleMethod> addAfter) {
         final var earlier = reversed() ? second : first;
         final var later = reversed() ? first : second;
         for (final var laterMethod : lifeCycleMethodsByService.get(later)) {
             for (final var earlierMethod : lifeCycleMethodsByService.get(earlier)) {
-                graph.addAfter(laterMethod, earlierMethod);
+                addAfter.accept(laterMethod, earlierMethod);
             }
         }
     }
