@@ -7,7 +7,6 @@ import com.thewinterframework.utils.reflect.AnnotatedMethodHandle;
 import java.time.Instant;
 import java.util.List;
 
-import static java.util.Objects.requireNonNull;
 
 public record ScheduledAtMethod(
     Class<?> service,
@@ -46,7 +45,7 @@ public record ScheduledAtMethod(
 
     final var parsedSchedules = schedules.stream()
         .map(schedule -> {
-          final var hourParsed = requireNonNull(expressionResolver.resolve(schedule.hour, Integer.class));
+          final var hourParsed = expressionResolver.resolveRequired(schedule.hour, Integer.class);
           final var minuteParsed = expressionResolver.resolve(schedule.minute, Integer.class);
           final var secondParsed = expressionResolver.resolve(schedule.second, Integer.class);
 

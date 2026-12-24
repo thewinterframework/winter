@@ -29,9 +29,15 @@ void remove() {
 
 ## Expressions
 
-`WinterPlugin.getExpressionResolver()` defaults to `JexlExpressionResolver`. It evaluates JEXL expressions against named contexts and converts the result to the requested type. You can call `addContext(name, value)` and `addConverter(source, target, converter)`. The default resolver includes number, boolean, `TimeUnit`, and MiniMessage-to-Adventure conversions. `YamlConfig.configuration` adds its YAML wrapper as a context under the file name.
+`WinterPlugin.getExpressionResolver()` defaults to `JexlExpressionResolver`. It evaluates JEXL expressions against named contexts and converts the result to the requested type. You can call `addContext(name, value)`, `addContextSupplier(name, supplier)`, and `addConverter(source, target, converter)`. Use the supplier for values that are replaced on reload, because it is read on every evaluation. A converter also applies to subtypes of its source. The default resolver includes number, boolean, `TimeUnit` (any case), and MiniMessage-to-Adventure conversions. `YamlConfig.configuration` adds its YAML wrapper as a context under the file name.
 
-Expressions power `@RequiresExpr`, `@RepeatingTask`, and `@ScheduledAt`. They are evaluated at the phase indicated by each feature. Validate application-controlled expressions before enabling a plugin: the default JEXL resolver is strict and permits unrestricted introspection.
+Expressions power `@RequiresExpr`, `@RepeatingTask`, and `@ScheduledAt`. They are evaluated at the phase indicated by each feature. A `@RepeatingTask` interval is read once, when the task is scheduled.
+
+The default JEXL resolver only reads values:
+
+- An unknown variable, property, or method fails with the expression in the message. A missing map or YAML key evaluates to `null`; use `?.` to read through it: `config.shop?.limit`.
+- Assignments, loops, lambdas, annotations, pragmas, and `new` are rejected.
+- Plugin and library types are available. JDK types are limited to JEXL's restricted set plus `java.time`, which blocks reflection, processes, and class loading.
 
 ## Time and small helpers
 

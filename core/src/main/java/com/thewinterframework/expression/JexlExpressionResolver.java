@@ -8,24 +8,49 @@ import net.kyori.adventure.text.Component;
 import org.apache.commons.jexl3.JexlBuilder;
 import org.apache.commons.jexl3.JexlContext;
 import org.apache.commons.jexl3.JexlEngine;
+import org.apache.commons.jexl3.JexlException;
+import org.apache.commons.jexl3.JexlFeatures;
 import org.apache.commons.jexl3.MapContext;
-import org.apache.commons.jexl3.introspection.JexlPermissions;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Locale;
+import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
+
+/**
+ * Resolves expressions with JEXL. Expressions only read values: assignments, loops, lambdas and object creation are
+ * rejected, and JDK types are limited by {@link ExpressionPermissions}.
+ *
+ * <p>A misspelled property or method fails. A missing map or YAML key is null; use the {@code ?.} operator to read
+ * through it.
+ */
 public class JexlExpressionResolver implements ExpressionResolver {
 
+  private static final int EXPRESSION_CACHE_SIZE = 512;
+
   private final JexlEngine jexl = new JexlBuilder()
-      .cache(512)
+      .cache(EXPRESSION_CACHE_SIZE)
       .strict(true)
       .silent(false)
-      .permissions(JexlPermissions.UNRESTRICTED)
+      .safe(false)
+      .features(new JexlFeatures()
+          .sideEffect(false)
+          .sideEffectGlobal(false)
+          .newInstance(false)
+          .loops(false)
+          .lambda(false)
+          .annotation(false)
+          .pragma(false))
+      .permissions(new ExpressionPermissions())
       .create();
 
-  private final JexlContext context = new MapContext();
+  private final JexlContext context = new LiveContext();
   private final ConverterRegistry converters = new ConverterRegistry();
 
   public JexlExpressionResolver() {
-    addConverter(String.class, TimeUnit.class, TimeUnit::valueOf);
+    addConverter(String.class, TimeUnit.class, name -> TimeUnit.valueOf(name.toUpperCase(Locale.ROOT)));
     addConverter(Number.class, Long.class, Number::longValue);
     addConverter(Number.class, Integer.class, Number::intValue);
     addConverter(Number.class, Double.class, Number::doubleValue);
@@ -33,41 +58,58 @@ public class JexlExpressionResolver implements ExpressionResolver {
     addConverter(Number.class, Short.class, Number::shortValue);
     addConverter(Number.class, Byte.class, Number::byteValue);
     addConverter(String.class, Boolean.class, Boolean::parseBoolean);
-    addConverter(Integer.class, Long.class, Long::valueOf);
-    addConverter(Integer.class, Double.class, Double::valueOf);
-    addConverter(Integer.class, Float.class, Float::valueOf);
-    addConverter(Long.class, Integer.class, Long::intValue);
-    addConverter(Long.class, Double.class, Double::valueOf);
-    addConverter(Long.class, Float.class, Float::valueOf);
-    addConverter(Double.class, Integer.class, Double::intValue);
-    addConverter(Double.class, Long.class, Double::longValue);
-    addConverter(Double.class, Float.class, Double::floatValue);
-    addConverter(Float.class, Integer.class, Float::intValue);
-    addConverter(Float.class, Long.class, Float::longValue);
-    addConverter(Float.class, Double.class, Float::doubleValue);
     addConverter(String.class, Component.class, ComponentUtils::miniMessage);
 
     for (final var value : TimeUnit.values()) {
       addContext(value.name(), value);
-      addContext(value.name().toLowerCase(), value);
+      addContext(value.name().toLowerCase(Locale.ROOT), value);
     }
   }
 
   @Override
-  public <T> @Nullable T resolve(final String expression, final Class<T> expectedReturnType) {
-    final var expr = jexl.createExpression(expression);
-    final var result = expr.evaluate(context);
-
-    return converters.convert(result, expectedReturnType);
+  public <T> @Nullable T resolve(final @NotNull String expression, final @NotNull Class<T> expectedReturnType) {
+    try {
+      final var result = jexl.createExpression(expression).evaluate(context);
+      return converters.convert(result, expectedReturnType);
+    } catch (final JexlException | IllegalArgumentException exception) {
+      throw new IllegalArgumentException("Cannot resolve expression '" + expression + "' as "
+          + expectedReturnType.getSimpleName() + ": " + exception.getMessage(), exception);
+    }
   }
 
   @Override
-  public void addContext(final String key, final Object value) {
-    this.context.set(key, value);
+  public void addContext(final @NotNull String key, final @NotNull Object value) {
+    context.set(key, Objects.requireNonNull(value, "value"));
   }
 
   @Override
-  public <S, T> void addConverter(final Class<S> source, final Class<T> target, final Converter<S, T> converter) {
-    this.converters.register(source, target, converter);
+  public void addContextSupplier(final @NotNull String key, final @NotNull Supplier<?> supplier) {
+    context.set(key, new LiveValue(Objects.requireNonNull(supplier, "supplier")));
+  }
+
+  @Override
+  public <S, T> void addConverter(
+      final @NotNull Class<S> source,
+      final @NotNull Class<T> target,
+      final @NotNull Converter<S, T> converter
+  ) {
+    converters.register(source, target, converter);
+  }
+
+  private record LiveValue(@NotNull Supplier<?> supplier) {
+  }
+
+  /** Components add contexts from worker threads, so the map must be concurrent. */
+  private static final class LiveContext extends MapContext {
+
+    private LiveContext() {
+      super(new ConcurrentHashMap<>());
+    }
+
+    @Override
+    public Object get(final String name) {
+      final var value = super.get(name);
+      return value instanceof final LiveValue live ? live.supplier().get() : value;
+    }
   }
 }
