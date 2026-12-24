@@ -1,5 +1,8 @@
 package com.thewinterframework.expression.converter;
 
+import org.jetbrains.annotations.NotNull;
+
 public interface Converter<S, T> {
-  T convert(S source);
+    @NotNull
+    T convert(@NotNull S source);
 }

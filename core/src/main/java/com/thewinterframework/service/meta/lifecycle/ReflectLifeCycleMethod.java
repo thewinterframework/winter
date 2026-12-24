@@ -1,13 +1,12 @@
 package com.thewinterframework.service.meta.lifecycle;
 
 import com.thewinterframework.utils.reflect.AnnotatedMethodHandle;
+import org.jetbrains.annotations.NotNull;
 
-/**
- * Represents a lifecycle method that is reflected.
- */
+/** Represents a lifecycle method that is reflected. */
 public record ReflectLifeCycleMethod(
-    Class<?> service,
-    AnnotatedMethodHandle<?> method,
-    Class<?>[] before,
-    Class<?>[] after
-) implements LifeCycleMethod {}
+        @NotNull Class<?> service,
+        @NotNull AnnotatedMethodHandle<?> method,
+        Class<?> @NotNull [] before,
+        Class<?> @NotNull [] after)
+        implements LifeCycleMethod {}

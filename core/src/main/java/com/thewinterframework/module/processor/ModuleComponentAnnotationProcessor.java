@@ -6,28 +6,31 @@ import com.thewinterframework.plugin.module.PluginModule;
 import com.thewinterframework.processor.clazz.ClassWireProcessor;
 import com.thewinterframework.processor.context.ProcessorContext;
 import com.thewinterframework.utils.reflect.ProcessorUtils;
-
+import java.lang.annotation.Annotation;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.TypeElement;
-import java.lang.annotation.Annotation;
+import org.jetbrains.annotations.NotNull;
 
-/**
- * Annotation processor for {@link ModuleComponent}.
- */
+/** Annotation processor for {@link ModuleComponent}. */
 public class ModuleComponentAnnotationProcessor extends ClassWireProcessor {
 
-  @Override
-  protected Class<? extends Annotation> wiredAnnotation() {
-    return ModuleComponent.class;
-  }
+    @Override
+    protected @NotNull Class<? extends Annotation> wiredAnnotation() {
+        return ModuleComponent.class;
+    }
 
-  @Override
-  public void onRoundStart(final ProcessorContext ctx) {
-    ctx.wireModule(PluginComponentModule.class);
-  }
+    @Override
+    public void onRoundStart(final @NotNull ProcessorContext ctx) {
+        ctx.wireModule(PluginComponentModule.class);
+    }
 
-  @Override
-  protected boolean filter(final TypeElement annotation, final Element element, final ProcessorContext ctx) {
-    return ProcessorUtils.isChild(element.asType(), ProcessorUtils.asElement(env, PluginModule.class).asType());
-  }
+    @Override
+    protected boolean filter(
+            final @NotNull TypeElement annotation,
+            final @NotNull Element element,
+            final @NotNull ProcessorContext ctx) {
+        return ProcessorUtils.isChild(
+                element.asType(),
+                ProcessorUtils.asElement(env, PluginModule.class).asType());
+    }
 }

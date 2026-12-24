@@ -2,67 +2,64 @@ package com.thewinterframework.processor.handler;
 
 import com.thewinterframework.processor.context.ProcessorContext;
 import com.thewinterframework.processor.extension.WinterProcessorExtension;
-
+import java.lang.annotation.Annotation;
+import java.util.Set;
 import javax.annotation.processing.ProcessingEnvironment;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.TypeElement;
-import java.lang.annotation.Annotation;
-import java.util.Set;
+import org.jetbrains.annotations.NotNull;
 
 @Deprecated(forRemoval = false)
 public interface WinterAnnotationProcessor extends WinterProcessorExtension {
 
-  Set<Class<? extends Annotation>> getSupportedAnnotations();
+    @NotNull
+    Set<Class<? extends Annotation>> getSupportedAnnotations();
 
-  @Override
-  default Set<String> supportedAnnotationNames() {
-    return getSupportedAnnotations().stream().map(Class::getCanonicalName).collect(java.util.stream.Collectors.toSet());
-  }
+    @Override
+    default @NotNull Set<String> supportedAnnotationNames() {
+        return getSupportedAnnotations().stream()
+                .map(Class::getCanonicalName)
+                .collect(java.util.stream.Collectors.toSet());
+    }
 
-  default void onInit(final ProcessingEnvironment env) {
-  }
+    default void onInit(final @NotNull ProcessingEnvironment env) {}
 
-  @Override
-  default void initialize(final ProcessingEnvironment environment) {
-    onInit(environment);
-  }
+    @Override
+    default void initialize(final @NotNull ProcessingEnvironment environment) {
+        onInit(environment);
+    }
 
-  default void onRoundStart(final ProcessorContext ctx) {
-  }
+    default void onRoundStart(final @NotNull ProcessorContext ctx) {}
 
-  @Override
-  default void onRoundStarted(final ProcessorContext context) {
-    onRoundStart(context);
-  }
+    @Override
+    default void onRoundStarted(final @NotNull ProcessorContext context) {
+        onRoundStart(context);
+    }
 
-  void handle(
-      final TypeElement annotation,
-      final Set<? extends Element> elements,
-      final ProcessorContext ctx
-  );
+    void handle(
+            final @NotNull TypeElement annotation,
+            final @NotNull Set<? extends Element> elements,
+            final @NotNull ProcessorContext ctx);
 
-  @Override
-  default void process(
-      final TypeElement annotation,
-      final Set<? extends Element> elements,
-      final ProcessorContext context
-  ) {
-    handle(annotation, elements, context);
-  }
+    @Override
+    default void process(
+            final @NotNull TypeElement annotation,
+            final @NotNull Set<? extends Element> elements,
+            final @NotNull ProcessorContext context) {
+        handle(annotation, elements, context);
+    }
 
-  default void onRoundEnd(final ProcessorContext ctx) {
-  }
+    default void onRoundEnd(final @NotNull ProcessorContext ctx) {}
 
-  @Override
-  default void onRoundFinished(final ProcessorContext context) {
-    onRoundEnd(context);
-  }
+    @Override
+    default void onRoundFinished(final @NotNull ProcessorContext context) {
+        onRoundEnd(context);
+    }
 
-  default void onProcessingComplete(final ProcessorContext ctx) {
-  }
+    default void onProcessingComplete(final @NotNull ProcessorContext ctx) {}
 
-  @Override
-  default void onProcessingFinished(final ProcessorContext context) {
-    onProcessingComplete(context);
-  }
+    @Override
+    default void onProcessingFinished(final @NotNull ProcessorContext context) {
+        onProcessingComplete(context);
+    }
 }

@@ -1,7 +1,6 @@
 package com.thewinterframework.component.annotation;
 
 import com.thewinterframework.component.handler.ComponentHandler;
-
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Repeatable;
 import java.lang.annotation.Retention;
@@ -13,11 +12,11 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.RUNTIME)
 @Repeatable(HandledBy.List.class)
 public @interface HandledBy {
-  Class<? extends ComponentHandler> value();
+    Class<? extends ComponentHandler> value();
 
-  @Target({ElementType.TYPE, ElementType.ANNOTATION_TYPE})
-  @Retention(RetentionPolicy.RUNTIME)
-  @interface List {
-    HandledBy[] value();
-  }
+    @Target({ElementType.TYPE, ElementType.ANNOTATION_TYPE})
+    @Retention(RetentionPolicy.RUNTIME)
+    @interface List {
+        HandledBy[] value();
+    }
 }

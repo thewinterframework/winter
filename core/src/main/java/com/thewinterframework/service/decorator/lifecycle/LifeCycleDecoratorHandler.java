@@ -10,14 +10,13 @@ import com.thewinterframework.service.meta.lifecycle.ReflectLifeCycleMethod;
 import com.thewinterframework.service.meta.lifecycle.RunnableLifeCycleMethod;
 import com.thewinterframework.utils.graph.DfsGraph;
 import com.thewinterframework.utils.reflect.AnnotatedMethodHandle;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
-
 import java.lang.annotation.Annotation;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Runs annotated component methods. Explicit {@code before}/{@code after} edges and component order both apply, and
@@ -25,135 +24,138 @@ import java.util.Map;
  */
 public abstract class LifeCycleDecoratorHandler<A extends Annotation> implements ComponentDecoratorHandler<A> {
 
-  protected final Multimap<Class<?>, LifeCycleMethod> lifeCycleMethodsByService = HashMultimap.create();
-  protected final DfsGraph<LifeCycleMethod> graph = new DfsGraph<>();
-  private final Map<Class<?>, Integer> enabledPositions = new HashMap<>();
-  private boolean enabledKnown;
+    protected final @NotNull Multimap<Class<?>, LifeCycleMethod> lifeCycleMethodsByService = HashMultimap.create();
+    protected final @NotNull DfsGraph<LifeCycleMethod> graph = new DfsGraph<>();
+    private final @NotNull Map<Class<?>, Integer> enabledPositions = new HashMap<>();
+    private boolean enabledKnown;
 
-  @Override
-  public final void onDiscover(final Class<?> service, final AnnotatedMethodHandle<A> method) {
-    final var reflect = new ReflectLifeCycleMethod(service, method, extractBeforeAnnotations(method.annotation()), extractAfterAnnotations(method.annotation()));
-    lifeCycleMethodsByService.put(service, reflect);
-  }
+    @Override
+    public final void onDiscover(final @NotNull Class<?> service, final @NotNull AnnotatedMethodHandle<A> method) {
+        final var reflect = new ReflectLifeCycleMethod(
+                service,
+                method,
+                extractBeforeAnnotations(method.annotation()),
+                extractAfterAnnotations(method.annotation()));
+        lifeCycleMethodsByService.put(service, reflect);
+    }
 
-  @Override
-  public final void onPluginLoad(final WinterPlugin plugin) {
-    for (final var lifeCycleMethod : lifeCycleMethodsByService.values()) {
-      graph.addNode(lifeCycleMethod);
-      for (final var beforeService : lifeCycleMethod.before()) {
-        for (final var beforeMethod : lifeCycleMethodsByService.get(beforeService)) {
-          graph.addBefore(lifeCycleMethod, beforeMethod);
+    @Override
+    public final void onPluginLoad(final @NotNull WinterPlugin plugin) {
+        for (final var lifeCycleMethod : lifeCycleMethodsByService.values()) {
+            graph.addNode(lifeCycleMethod);
+            for (final var beforeService : lifeCycleMethod.before()) {
+                for (final var beforeMethod : lifeCycleMethodsByService.get(beforeService)) {
+                    graph.addBefore(lifeCycleMethod, beforeMethod);
+                }
+            }
+            for (final var afterService : lifeCycleMethod.after()) {
+                for (final var afterMethod : lifeCycleMethodsByService.get(afterService)) {
+                    graph.addAfter(lifeCycleMethod, afterMethod);
+                }
+            }
         }
-      }
-      for (final var afterService : lifeCycleMethod.after()) {
-        for (final var afterMethod : lifeCycleMethodsByService.get(afterService)) {
-          graph.addAfter(lifeCycleMethod, afterMethod);
+    }
+
+    @Override
+    public final void onComponentsEnabled(final @NotNull List<@NotNull ComponentDescriptor> enabled) {
+        enabledPositions.clear();
+        enabledKnown = true;
+        for (var index = 0; index < enabled.size(); index++) {
+            final var component = enabled.get(index);
+            enabledPositions.put(component.type(), reversed() ? -index : index);
+            component.after().forEach(dependency -> addComponentEdge(dependency, component.type()));
+            component.before().forEach(dependent -> addComponentEdge(component.type(), dependent));
         }
-      }
+        // A cycle must stop startup; found at shutdown, it would leave every component open.
+        orderedMethods();
     }
-  }
 
-  @Override
-  public final void onComponentsEnabled(final @NotNull List<@NotNull ComponentDescriptor> enabled) {
-    enabledPositions.clear();
-    enabledKnown = true;
-    for (var index = 0; index < enabled.size(); index++) {
-      final var component = enabled.get(index);
-      enabledPositions.put(component.type(), reversed() ? -index : index);
-      component.after().forEach(dependency -> addComponentEdge(dependency, component.type()));
-      component.before().forEach(dependent -> addComponentEdge(component.type(), dependent));
+    private void addComponentEdge(final @NotNull Class<?> first, final @NotNull Class<?> second) {
+        final var earlier = reversed() ? second : first;
+        final var later = reversed() ? first : second;
+        for (final var laterMethod : lifeCycleMethodsByService.get(later)) {
+            for (final var earlierMethod : lifeCycleMethodsByService.get(earlier)) {
+                graph.addAfter(laterMethod, earlierMethod);
+            }
+        }
     }
-    // A cycle must stop startup; found at shutdown, it would leave every component open.
-    orderedMethods();
-  }
 
-  private void addComponentEdge(final Class<?> first, final Class<?> second) {
-    final var earlier = reversed() ? second : first;
-    final var later = reversed() ? first : second;
-    for (final var laterMethod : lifeCycleMethodsByService.get(later)) {
-      for (final var earlierMethod : lifeCycleMethodsByService.get(earlier)) {
-        graph.addAfter(laterMethod, earlierMethod);
-      }
+    /** Whether methods run in the opposite of component order, as teardown does. */
+    protected boolean reversed() {
+        return false;
     }
-  }
 
-  /** Whether methods run in the opposite of component order, as teardown does. */
-  protected boolean reversed() {
-    return false;
-  }
-
-  /**
-   * Executes the lifecycle methods in order and stops at the first failure.
-   *
-   * @param plugin The plugin
-   * @return The result of the execution
-   */
-  public LifeCycleResult execute(final WinterPlugin plugin) {
-    try {
-      for (final var method : orderedMethods()) {
-        invoke(method, plugin);
-      }
-    } catch (final RuntimeException failure) {
-      return new LifeCycleResult(false, failure);
+    /**
+     * Executes the lifecycle methods in order and stops at the first failure.
+     *
+     * @param plugin The plugin
+     * @return The result of the execution
+     */
+    public @NotNull LifeCycleResult execute(final @NotNull WinterPlugin plugin) {
+        try {
+            for (final var method : orderedMethods()) {
+                invoke(method, plugin);
+            }
+        } catch (final RuntimeException failure) {
+            return new LifeCycleResult(false, failure);
+        }
+        return new LifeCycleResult(true, null);
     }
-    return new LifeCycleResult(true, null);
-  }
 
-  /** Returns the methods that take part, in execution order. */
-  protected final @NotNull List<@NotNull LifeCycleMethod> orderedMethods() {
-    final var order = Comparator.<LifeCycleMethod>comparingInt(this::position)
-        .thenComparing(method -> method.service().getName())
-        .thenComparing(LifeCycleDecoratorHandler::describe);
-    return graph.ordered(order).stream()
-        .filter(this::takesPart)
-        .toList();
-  }
-
-  private boolean takesPart(final LifeCycleMethod method) {
-    return method instanceof RunnableLifeCycleMethod
-        || enabledPositions.containsKey(method.service())
-        || !enabledKnown && !requiresEnabledComponents();
-  }
-
-  /** Whether nothing runs until the enabled components are known. Without it, every discovered method runs. */
-  protected boolean requiresEnabledComponents() {
-    return true;
-  }
-
-  private int position(final LifeCycleMethod method) {
-    if (method instanceof RunnableLifeCycleMethod) {
-      return Integer.MAX_VALUE;
+    /** Returns the methods that take part, in execution order. */
+    protected final @NotNull List<@NotNull LifeCycleMethod> orderedMethods() {
+        final var order = Comparator.<LifeCycleMethod>comparingInt(this::position)
+                .thenComparing(method -> method.service().getName())
+                .thenComparing(LifeCycleDecoratorHandler::describe);
+        return graph.ordered(order).stream().filter(this::takesPart).toList();
     }
-    return enabledPositions.getOrDefault(method.service(), 0);
-  }
 
-  /**
-   * Invokes one lifecycle method.
-   *
-   * @throws IllegalStateException naming the method, if it fails
-   */
-  protected final void invoke(final @NotNull LifeCycleMethod lifeCycleMethod, final @NotNull WinterPlugin plugin) {
-    try {
-      switch (lifeCycleMethod) {
-        case final ReflectLifeCycleMethod reflect -> reflect.method().invoke(reflect.service(), plugin.getInjector());
-        case final RunnableLifeCycleMethod runnable -> runnable.method().run();
-        default -> throw new IllegalArgumentException("Unsupported lifecycle method " + lifeCycleMethod);
-      }
-    } catch (final Throwable failure) {
-      throw new IllegalStateException("Lifecycle method " + describe(lifeCycleMethod) + " failed", failure);
+    private boolean takesPart(final @NotNull LifeCycleMethod method) {
+        return method instanceof RunnableLifeCycleMethod
+                || enabledPositions.containsKey(method.service())
+                || !enabledKnown && !requiresEnabledComponents();
     }
-  }
 
-  private static String describe(final LifeCycleMethod method) {
-    final var name = method.service().getName();
-    return method instanceof final ReflectLifeCycleMethod reflect
-        ? name + "#" + reflect.method().reflect().getName() : name;
-  }
+    /** Whether nothing runs until the enabled components are known. Without it, every discovered method runs. */
+    protected boolean requiresEnabledComponents() {
+        return true;
+    }
 
-  public record LifeCycleResult(boolean result, @Nullable Throwable throwable) {
-  }
+    private int position(final @NotNull LifeCycleMethod method) {
+        if (method instanceof RunnableLifeCycleMethod) {
+            return Integer.MAX_VALUE;
+        }
+        return enabledPositions.getOrDefault(method.service(), 0);
+    }
 
-  protected abstract Class<?>[] extractAfterAnnotations(final A annotation);
+    /**
+     * Invokes one lifecycle method.
+     *
+     * @throws IllegalStateException naming the method, if it fails
+     */
+    protected final void invoke(final @NotNull LifeCycleMethod lifeCycleMethod, final @NotNull WinterPlugin plugin) {
+        try {
+            switch (lifeCycleMethod) {
+                case final ReflectLifeCycleMethod reflect ->
+                    reflect.method().invoke(reflect.service(), plugin.getInjector());
+                case final RunnableLifeCycleMethod runnable -> runnable.method().run();
+                default -> throw new IllegalArgumentException("Unsupported lifecycle method " + lifeCycleMethod);
+            }
+        } catch (final Throwable failure) {
+            throw new IllegalStateException("Lifecycle method " + describe(lifeCycleMethod) + " failed", failure);
+        }
+    }
 
-  protected abstract Class<?>[] extractBeforeAnnotations(final A annotation);
+    private static @NotNull String describe(final @NotNull LifeCycleMethod method) {
+        final var name = method.service().getName();
+        return method instanceof final ReflectLifeCycleMethod reflect
+                ? name + "#" + reflect.method().reflect().getName()
+                : name;
+    }
+
+    public record LifeCycleResult(boolean result, @Nullable Throwable throwable) {}
+
+    protected abstract Class<?> @NotNull [] extractAfterAnnotations(final @NotNull A annotation);
+
+    protected abstract Class<?> @NotNull [] extractBeforeAnnotations(final @NotNull A annotation);
 }

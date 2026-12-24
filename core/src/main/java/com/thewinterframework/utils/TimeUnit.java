@@ -30,245 +30,218 @@ import java.time.temporal.ChronoUnit;
 import java.time.temporal.Temporal;
 import java.time.temporal.TemporalField;
 import java.time.temporal.TemporalUnit;
+import org.jetbrains.annotations.NotNull;
 
 /**
  * A standard set of date periods units.
- * <p>
- * This set of units provide unit-based access to manipulate a date, time or date-time.
- * The standard set of units can be extended by implementing {@link TemporalUnit}.
- * <p>
- * These units are intended to be applicable in multiple calendar systems.
- * For example, most non-ISO calendar systems define units of years, months and days,
- * just with slightly different rules.
- * The documentation of each unit explains how it operates.
  *
+ * <p>This set of units provide unit-based access to manipulate a date, time or date-time. The standard set of units can
+ * be extended by implementing {@link TemporalUnit}.
+ *
+ * <p>These units are intended to be applicable in multiple calendar systems. For example, most non-ISO calendar systems
+ * define units of years, months and days, just with slightly different rules. The documentation of each unit explains
+ * how it operates.
  *
  * @since 1.00
- *
- *
  */
 public enum TimeUnit implements TemporalUnit {
 
+    /** Unit that represents the concept of a tick, the time unit used by Minecraft. */
+    TICKS("Ticks", Duration.ofMillis(50)),
+    /**
+     * Unit that represents the concept of a nanosecond, the smallest supported unit of time. For the ISO calendar
+     * system, it is equal to the 1,000,000,000th part of the second unit.
+     */
+    NANOS("Nanos", Duration.ofNanos(1)),
+    /**
+     * Unit that represents the concept of a microsecond. For the ISO calendar system, it is equal to the 1,000,000th
+     * part of the second unit.
+     */
+    MICROS("Micros", Duration.ofNanos(1000)),
+    /**
+     * Unit that represents the concept of a millisecond. For the ISO calendar system, it is equal to the 1000th part of
+     * the second unit.
+     */
+    MILLIS("Millis", Duration.ofNanos(1000_000)),
+    /**
+     * Unit that represents the concept of a second. For the ISO calendar system, it is equal to the second in the SI
+     * system of units, except around a leap-second.
+     */
+    SECONDS("Seconds", Duration.ofSeconds(1)),
+    /** Unit that represents the concept of a minute. For the ISO calendar system, it is equal to 60 seconds. */
+    MINUTES("Minutes", Duration.ofSeconds(60)),
+    /** Unit that represents the concept of an hour. For the ISO calendar system, it is equal to 60 minutes. */
+    HOURS("Hours", Duration.ofSeconds(3600)),
+    /**
+     * Unit that represents the concept of half a day, as used in AM/PM. For the ISO calendar system, it is equal to 12
+     * hours.
+     */
+    HALF_DAYS("HalfDays", Duration.ofSeconds(43200)),
+    /**
+     * Unit that represents the concept of a day. For the ISO calendar system, it is the standard day from midnight to
+     * midnight. The estimated duration of a day is {@code 24 Hours}.
+     *
+     * <p>When used with other calendar systems it must correspond to the day defined by the rising and setting of the
+     * Sun on Earth. It is not required that days begin at midnight - when converting between calendar systems, the date
+     * should be equivalent at midday.
+     */
+    DAYS("Days", Duration.ofSeconds(86400)),
+    /**
+     * Unit that represents the concept of a week. For the ISO calendar system, it is equal to 7 days.
+     *
+     * <p>When used with other calendar systems it must correspond to an integral number of days.
+     */
+    WEEKS("Weeks", Duration.ofSeconds(7 * 86400L)),
+    /**
+     * Unit that represents the concept of a month. For the ISO calendar system, the length of the month varies by
+     * month-of-year. The estimated duration of a month is one twelfth of {@code 365.2425 Days}.
+     *
+     * <p>When used with other calendar systems it must correspond to an integral number of days.
+     */
+    MONTHS("Months", Duration.ofSeconds(31556952L / 12)),
+    /**
+     * Unit that represents the concept of a year. For the ISO calendar system, it is equal to 12 months. The estimated
+     * duration of a year is {@code 365.2425 Days}.
+     *
+     * <p>When used with other calendar systems it must correspond to an integral number of days or months roughly equal
+     * to a year defined by the passage of the Earth around the Sun.
+     */
+    YEARS("Years", Duration.ofSeconds(31556952L)),
+    /**
+     * Unit that represents the concept of a decade. For the ISO calendar system, it is equal to 10 years.
+     *
+     * <p>When used with other calendar systems it must correspond to an integral number of days and is normally an
+     * integral number of years.
+     */
+    DECADES("Decades", Duration.ofSeconds(31556952L * 10L)),
+    /**
+     * Unit that represents the concept of a century. For the ISO calendar system, it is equal to 100 years.
+     *
+     * <p>When used with other calendar systems it must correspond to an integral number of days and is normally an
+     * integral number of years.
+     */
+    CENTURIES("Centuries", Duration.ofSeconds(31556952L * 100L)),
+    /**
+     * Unit that represents the concept of a millennium. For the ISO calendar system, it is equal to 1000 years.
+     *
+     * <p>When used with other calendar systems it must correspond to an integral number of days and is normally an
+     * integral number of years.
+     */
+    MILLENNIA("Millennia", Duration.ofSeconds(31556952L * 1000L)),
+    /**
+     * Unit that represents the concept of an era. The ISO calendar system doesn't have eras thus it is impossible to
+     * add an era to a date or date-time. The estimated duration of the era is artificially defined as
+     * {@code 1,000,000,000 Years}.
+     *
+     * <p>When used with other calendar systems there are no restrictions on the unit.
+     */
+    ERAS("Eras", Duration.ofSeconds(31556952L * 1000_000_000L)),
+    /**
+     * Artificial unit that represents the concept of forever. This is primarily used with {@link TemporalField} to
+     * represent unbounded fields such as the year or era. The estimated duration of this unit is artificially defined
+     * as the largest duration supported by {@link Duration}.
+     */
+    FOREVER("Forever", Duration.ofSeconds(Long.MAX_VALUE, 999_999_999));
 
-  /**
-   * Unit that represents the concept of a tick, the time unit used by Minecraft.
-   */
-  TICKS("Ticks", Duration.ofMillis(50)),
-  /**
-   * Unit that represents the concept of a nanosecond, the smallest supported unit of time.
-   * For the ISO calendar system, it is equal to the 1,000,000,000th part of the second unit.
-   */
-  NANOS("Nanos", Duration.ofNanos(1)),
-  /**
-   * Unit that represents the concept of a microsecond.
-   * For the ISO calendar system, it is equal to the 1,000,000th part of the second unit.
-   */
-  MICROS("Micros", Duration.ofNanos(1000)),
-  /**
-   * Unit that represents the concept of a millisecond.
-   * For the ISO calendar system, it is equal to the 1000th part of the second unit.
-   */
-  MILLIS("Millis", Duration.ofNanos(1000_000)),
-  /**
-   * Unit that represents the concept of a second.
-   * For the ISO calendar system, it is equal to the second in the SI system
-   * of units, except around a leap-second.
-   */
-  SECONDS("Seconds", Duration.ofSeconds(1)),
-  /**
-   * Unit that represents the concept of a minute.
-   * For the ISO calendar system, it is equal to 60 seconds.
-   */
-  MINUTES("Minutes", Duration.ofSeconds(60)),
-  /**
-   * Unit that represents the concept of an hour.
-   * For the ISO calendar system, it is equal to 60 minutes.
-   */
-  HOURS("Hours", Duration.ofSeconds(3600)),
-  /**
-   * Unit that represents the concept of half a day, as used in AM/PM.
-   * For the ISO calendar system, it is equal to 12 hours.
-   */
-  HALF_DAYS("HalfDays", Duration.ofSeconds(43200)),
-  /**
-   * Unit that represents the concept of a day.
-   * For the ISO calendar system, it is the standard day from midnight to midnight.
-   * The estimated duration of a day is {@code 24 Hours}.
-   * <p>
-   * When used with other calendar systems it must correspond to the day defined by
-   * the rising and setting of the Sun on Earth. It is not required that days begin
-   * at midnight - when converting between calendar systems, the date should be
-   * equivalent at midday.
-   */
-  DAYS("Days", Duration.ofSeconds(86400)),
-  /**
-   * Unit that represents the concept of a week.
-   * For the ISO calendar system, it is equal to 7 days.
-   * <p>
-   * When used with other calendar systems it must correspond to an integral number of days.
-   */
-  WEEKS("Weeks", Duration.ofSeconds(7 * 86400L)),
-  /**
-   * Unit that represents the concept of a month.
-   * For the ISO calendar system, the length of the month varies by month-of-year.
-   * The estimated duration of a month is one twelfth of {@code 365.2425 Days}.
-   * <p>
-   * When used with other calendar systems it must correspond to an integral number of days.
-   */
-  MONTHS("Months", Duration.ofSeconds(31556952L / 12)),
-  /**
-   * Unit that represents the concept of a year.
-   * For the ISO calendar system, it is equal to 12 months.
-   * The estimated duration of a year is {@code 365.2425 Days}.
-   * <p>
-   * When used with other calendar systems it must correspond to an integral number of days
-   * or months roughly equal to a year defined by the passage of the Earth around the Sun.
-   */
-  YEARS("Years", Duration.ofSeconds(31556952L)),
-  /**
-   * Unit that represents the concept of a decade.
-   * For the ISO calendar system, it is equal to 10 years.
-   * <p>
-   * When used with other calendar systems it must correspond to an integral number of days
-   * and is normally an integral number of years.
-   */
-  DECADES("Decades", Duration.ofSeconds(31556952L * 10L)),
-  /**
-   * Unit that represents the concept of a century.
-   * For the ISO calendar system, it is equal to 100 years.
-   * <p>
-   * When used with other calendar systems it must correspond to an integral number of days
-   * and is normally an integral number of years.
-   */
-  CENTURIES("Centuries", Duration.ofSeconds(31556952L * 100L)),
-  /**
-   * Unit that represents the concept of a millennium.
-   * For the ISO calendar system, it is equal to 1000 years.
-   * <p>
-   * When used with other calendar systems it must correspond to an integral number of days
-   * and is normally an integral number of years.
-   */
-  MILLENNIA("Millennia", Duration.ofSeconds(31556952L * 1000L)),
-  /**
-   * Unit that represents the concept of an era.
-   * The ISO calendar system doesn't have eras thus it is impossible to add
-   * an era to a date or date-time.
-   * The estimated duration of the era is artificially defined as {@code 1,000,000,000 Years}.
-   * <p>
-   * When used with other calendar systems there are no restrictions on the unit.
-   */
-  ERAS("Eras", Duration.ofSeconds(31556952L * 1000_000_000L)),
-  /**
-   * Artificial unit that represents the concept of forever.
-   * This is primarily used with {@link TemporalField} to represent unbounded fields
-   * such as the year or era.
-   * The estimated duration of this unit is artificially defined as the largest duration
-   * supported by {@link Duration}.
-   */
-  FOREVER("Forever", Duration.ofSeconds(Long.MAX_VALUE, 999_999_999));
+    private final @NotNull String name;
+    private final @NotNull Duration duration;
+    private static final @NotNull BigInteger NANOS_PER_SECOND = BigInteger.valueOf(1_000_000_000L);
+    private static final @NotNull BigInteger NANOS_PER_TICK = BigInteger.valueOf(50_000_000L);
 
-  private final String name;
-  private final Duration duration;
-  private static final BigInteger NANOS_PER_SECOND = BigInteger.valueOf(1_000_000_000L);
-  private static final BigInteger NANOS_PER_TICK = BigInteger.valueOf(50_000_000L);
-
-  TimeUnit(final String name, final Duration estimatedDuration) {
-    this.name = name;
-    this.duration = estimatedDuration;
-  }
-
-  //-----------------------------------------------------------------------
-  /**
-   * Gets the estimated duration of this unit in the ISO calendar system.
-   * <p>
-   * All the units in this class have an estimated duration.
-   * Days vary due to daylight saving time, while months have different lengths.
-   *
-   * @return the estimated duration of this unit, not null
-   */
-  @Override
-  public Duration getDuration() {
-    return duration;
-  }
-
-  public long toTicks(final long amount) {
-    final var nanos = BigInteger.valueOf(duration.getSeconds())
-        .multiply(NANOS_PER_SECOND)
-        .add(BigInteger.valueOf(duration.getNano()));
-    return nanos.multiply(BigInteger.valueOf(amount)).divide(NANOS_PER_TICK).longValueExact();
-  }
-
-  /**
-   * Checks if the duration of the unit is an estimate.
-   * <p>
-   * All time units in this class are considered to be accurate, while all date
-   * units in this class are considered to be estimated.
-   * <p>
-   * This definition ignores leap seconds, but considers that Days vary due to
-   * daylight saving time and months have different lengths.
-   *
-   * @return true if the duration is estimated, false if accurate
-   */
-  @Override
-  public boolean isDurationEstimated() {
-    return this.compareTo(DAYS) >= 0;
-  }
-
-  //-----------------------------------------------------------------------
-  /**
-   * Checks if this unit is a date unit.
-   * <p>
-   * All units from days to eras inclusive are date-based.
-   * Time-based units and {@code FOREVER} return false.
-   *
-   * @return true if a date unit, false if a time unit
-   */
-  @Override
-  public boolean isDateBased() {
-    return this.compareTo(DAYS) >= 0 && this != FOREVER;
-  }
-
-  /**
-   * Checks if this unit is a time unit.
-   * <p>
-   * All units from nanos to half-days inclusive are time-based.
-   * Date-based units and {@code FOREVER} return false.
-   *
-   * @return true if a time unit, false if a date unit
-   */
-  @Override
-  public boolean isTimeBased() {
-    return this.compareTo(DAYS) < 0;
-  }
-
-  //-----------------------------------------------------------------------
-  @Override
-  public boolean isSupportedBy(final Temporal temporal) {
-    return temporal.isSupported(this == TICKS ? ChronoUnit.MILLIS : ChronoUnit.valueOf(name()));
-  }
-
-  @SuppressWarnings("unchecked")
-  @Override
-  public <R extends Temporal> R addTo(final R temporal, final long amount) {
-    if (this == TICKS) {
-      return (R) temporal.plus(Math.multiplyExact(amount, 50), ChronoUnit.MILLIS);
+    TimeUnit(final @NotNull String name, final @NotNull Duration estimatedDuration) {
+        this.name = name;
+        this.duration = estimatedDuration;
     }
-    return (R) temporal.plus(amount, ChronoUnit.valueOf(name()));
-  }
 
-  //-----------------------------------------------------------------------
-  @Override
-  public long between(final Temporal temporal1Inclusive, final Temporal temporal2Exclusive) {
-    if (this == TICKS) {
-      return ChronoUnit.MILLIS.between(temporal1Inclusive, temporal2Exclusive) / 50;
+    // -----------------------------------------------------------------------
+    /**
+     * Gets the estimated duration of this unit in the ISO calendar system.
+     *
+     * <p>All the units in this class have an estimated duration. Days vary due to daylight saving time, while months
+     * have different lengths.
+     *
+     * @return the estimated duration of this unit, not null
+     */
+    @Override
+    public @NotNull Duration getDuration() {
+        return duration;
     }
-    return ChronoUnit.valueOf(name()).between(temporal1Inclusive, temporal2Exclusive);
-  }
 
-  //-----------------------------------------------------------------------
-  @Override
-  public String toString() {
-    return name;
-  }
+    public long toTicks(final long amount) {
+        final var nanos = BigInteger.valueOf(duration.getSeconds())
+                .multiply(NANOS_PER_SECOND)
+                .add(BigInteger.valueOf(duration.getNano()));
+        return nanos.multiply(BigInteger.valueOf(amount)).divide(NANOS_PER_TICK).longValueExact();
+    }
 
+    /**
+     * Checks if the duration of the unit is an estimate.
+     *
+     * <p>All time units in this class are considered to be accurate, while all date units in this class are considered
+     * to be estimated.
+     *
+     * <p>This definition ignores leap seconds, but considers that Days vary due to daylight saving time and months have
+     * different lengths.
+     *
+     * @return true if the duration is estimated, false if accurate
+     */
+    @Override
+    public boolean isDurationEstimated() {
+        return this.compareTo(DAYS) >= 0;
+    }
+
+    // -----------------------------------------------------------------------
+    /**
+     * Checks if this unit is a date unit.
+     *
+     * <p>All units from days to eras inclusive are date-based. Time-based units and {@code FOREVER} return false.
+     *
+     * @return true if a date unit, false if a time unit
+     */
+    @Override
+    public boolean isDateBased() {
+        return this.compareTo(DAYS) >= 0 && this != FOREVER;
+    }
+
+    /**
+     * Checks if this unit is a time unit.
+     *
+     * <p>All units from nanos to half-days inclusive are time-based. Date-based units and {@code FOREVER} return false.
+     *
+     * @return true if a time unit, false if a date unit
+     */
+    @Override
+    public boolean isTimeBased() {
+        return this.compareTo(DAYS) < 0;
+    }
+
+    // -----------------------------------------------------------------------
+    @Override
+    public boolean isSupportedBy(final @NotNull Temporal temporal) {
+        return temporal.isSupported(this == TICKS ? ChronoUnit.MILLIS : ChronoUnit.valueOf(name()));
+    }
+
+    @SuppressWarnings("unchecked")
+    @Override
+    public <R extends Temporal> @NotNull R addTo(final @NotNull R temporal, final long amount) {
+        if (this == TICKS) {
+            return (R) temporal.plus(Math.multiplyExact(amount, 50), ChronoUnit.MILLIS);
+        }
+        return (R) temporal.plus(amount, ChronoUnit.valueOf(name()));
+    }
+
+    // -----------------------------------------------------------------------
+    @Override
+    public long between(final @NotNull Temporal temporal1Inclusive, final @NotNull Temporal temporal2Exclusive) {
+        if (this == TICKS) {
+            return ChronoUnit.MILLIS.between(temporal1Inclusive, temporal2Exclusive) / 50;
+        }
+        return ChronoUnit.valueOf(name()).between(temporal1Inclusive, temporal2Exclusive);
+    }
+
+    // -----------------------------------------------------------------------
+    @Override
+    public @NotNull String toString() {
+        return name;
+    }
 }

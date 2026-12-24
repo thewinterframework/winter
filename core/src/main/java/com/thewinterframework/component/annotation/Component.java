@@ -8,10 +8,9 @@ import java.lang.annotation.Target;
 /**
  * Declares a Winter-managed component.
  *
- * <p>The annotation can be placed directly on a class or on another annotation to create a
- * domain-specific component stereotype. Components are singletons by default.</p>
+ * <p>The annotation can be placed directly on a class or on another annotation to create a domain-specific component
+ * stereotype. Components are singletons by default.
  */
 @Target({ElementType.TYPE, ElementType.ANNOTATION_TYPE})
 @Retention(RetentionPolicy.RUNTIME)
-public @interface Component {
-}
+public @interface Component {}

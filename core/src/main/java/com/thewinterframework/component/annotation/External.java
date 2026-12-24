@@ -9,5 +9,4 @@ import java.lang.annotation.Target;
 @Component
 @Target({ElementType.TYPE, ElementType.ANNOTATION_TYPE})
 @Retention(RetentionPolicy.RUNTIME)
-public @interface External {
-}
+public @interface External {}

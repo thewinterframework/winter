@@ -1,11 +1,7 @@
 pluginManagement {
-  repositories {
-    gradlePluginPortal()
-    mavenCentral()
-  }
+    includeBuild("build-logic")
 }
 
 rootProject.name = "winter"
-include("core")
-include("paper")
-include("velocity")
+
+include("core", "paper", "velocity")

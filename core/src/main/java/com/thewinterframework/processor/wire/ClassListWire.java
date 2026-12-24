@@ -1,7 +1,9 @@
 package com.thewinterframework.processor.wire;
 
 import java.util.Collection;
+import org.jetbrains.annotations.NotNull;
 
 public interface ClassListWire {
-  Collection<Class<?>> getWiredClasses();
+    @NotNull
+    Collection<Class<?>> getWiredClasses();
 }

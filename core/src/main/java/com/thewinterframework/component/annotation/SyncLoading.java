@@ -8,5 +8,4 @@ import java.lang.annotation.Target;
 /** Runs load and enable work on the platform lifecycle thread. */
 @Target({ElementType.TYPE, ElementType.ANNOTATION_TYPE})
 @Retention(RetentionPolicy.RUNTIME)
-public @interface SyncLoading {
-}
+public @interface SyncLoading {}

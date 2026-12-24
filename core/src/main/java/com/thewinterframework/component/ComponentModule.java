@@ -13,13 +13,12 @@ import com.thewinterframework.component.interceptor.ComponentInterceptor;
 import com.thewinterframework.component.lifecycle.ComponentPhase;
 import com.thewinterframework.component.meta.ComponentDescriptor;
 import com.thewinterframework.component.meta.ComponentOrder;
-import com.thewinterframework.plugin.WinterPlugin;
 import com.thewinterframework.plugin.WinterDiagnostics;
+import com.thewinterframework.plugin.WinterPlugin;
 import com.thewinterframework.plugin.module.Stage;
 import com.thewinterframework.service.ReloadServiceManager;
 import com.thewinterframework.wire.condition.context.ConditionContext;
 import com.thewinterframework.wire.module.AbstractProcessorModule;
-
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -33,321 +32,328 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import org.jetbrains.annotations.NotNull;
 
 /** Runtime module for every class declared with the unified {@link Component} model. */
 @SyncLoading
 public final class ComponentModule extends AbstractProcessorModule {
 
-  /** Guice creates {@link Scopes#SINGLETON} bindings with the injector, before ENABLE conditions are known. */
-  private static final Scope LAZY_SINGLETON = new Scope() {
-    @Override
-    public <T> Provider<T> scope(final Key<T> key, final Provider<T> unscoped) {
-      return Scopes.SINGLETON.scope(key, unscoped);
-    }
-
-    @Override
-    public String toString() {
-      return "ComponentModule.LAZY_SINGLETON";
-    }
-  };
-
-  private final ComponentManager componentManager = new ComponentManager();
-  private final Map<Class<? extends ComponentHandler>, ComponentHandler> handlers = new LinkedHashMap<>();
-  private final Map<Class<? extends ComponentInterceptor>, ComponentInterceptor> interceptors = new LinkedHashMap<>();
-  private final Set<Class<? extends ComponentInterceptor>> globalInterceptors = new HashSet<>();
-  private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
-  private List<ComponentDescriptor> components = List.of();
-  private List<ComponentDescriptor> enabledComponents = List.of();
-
-  public ComponentModule() {
-    super(Component.class);
-  }
-
-  @Override
-  public boolean onLoad(final WinterPlugin plugin) throws Exception {
-    try {
-      return loadComponents(plugin);
-    } catch (final Exception | Error failure) {
-      executor.close();
-      throw failure;
-    }
-  }
-
-  private boolean loadComponents(final WinterPlugin plugin) throws Exception {
-    initWire(plugin);
-    discoverExtensions(plugin);
-
-    final var discovered = new ArrayList<ComponentDescriptor>();
-    for (final var componentType : wire.getWiredClasses()) {
-      final var descriptor = ComponentDescriptor.from(componentType);
-      final var context = new ConditionContext(plugin, componentType, Stage.LOAD);
-      if (!evaluateConditions(componentType, Stage.LOAD, context, null)) {
-        plugin.getSLF4JLogger().debug("Skipped LOAD (condition failed) for {}", componentType.getSimpleName());
-        continue;
-      }
-
-      registerExplicitInterceptors(descriptor);
-      if (!componentManager.registerComponent(
-          new ComponentContext(plugin, descriptor),
-          selectedInterceptors(descriptor),
-          ComponentPhase.LOAD,
-          ComponentPhase.INJECTION
-      )) {
-        plugin.getSLF4JLogger().debug("Discarded component during admission: {}", componentType.getName());
-        continue;
-      }
-      registerExplicitHandlers(descriptor);
-      discovered.add(descriptor);
-    }
-
-    components = ComponentOrder.resolve(discovered);
-    componentManager.loadDecorators(plugin);
-    runPhase(plugin, ComponentPhase.LOAD, components);
-    WinterDiagnostics.log(plugin, "Loaded {} components", components.size());
-    return true;
-  }
-
-  @Override
-  @SuppressWarnings({"unchecked", "rawtypes"})
-  public void configure(final Binder binder) {
-    binder.bind(ComponentManager.class).toInstance(componentManager);
-    binder.bind(ReloadServiceManager.class).in(Scopes.SINGLETON);
-
-    for (final var component : components) {
-      final var conditional = hasCondition(component.type(), Stage.ENABLE);
-      binder.bind((Class) component.type()).in(conditional ? LAZY_SINGLETON : Scopes.SINGLETON);
-    }
-
-    componentManager.configureDecorators(binder);
-    orderedHandlers().forEach(handler -> handler.configure(binder, supportedComponents(handler)));
-  }
-
-  @Override
-  public boolean onEnable(final WinterPlugin plugin) throws Exception {
-    injectExtensions(plugin);
-    componentManager.injectDecorators(plugin);
-    final var enabled = new ArrayList<ComponentDescriptor>();
-    for (final var component : components) {
-      final var context = new ConditionContext(plugin, component.type(), Stage.ENABLE);
-      if (evaluateConditions(component.type(), Stage.ENABLE, context, plugin.getInjector())
-          && componentManager.admits(new ComponentContext(plugin, component),
-          selectedInterceptors(component), ComponentPhase.ENABLE)) {
-        enabled.add(component);
-      } else {
-        plugin.getSLF4JLogger().debug("Skipped ENABLE (condition failed) for {}", component.type().getSimpleName());
-      }
-    }
-
-    enabledComponents = List.copyOf(enabled);
-    runPhase(plugin, ComponentPhase.INJECTION, enabledComponents);
-    runPhase(plugin, ComponentPhase.ENABLE, enabledComponents);
-    componentManager.enableDecorators(plugin, enabledComponents);
-    WinterDiagnostics.log(plugin, "Enabled {} components", enabled.size());
-    return true;
-  }
-
-  @Override
-  public boolean onDisable(final WinterPlugin plugin) throws Exception {
-    try {
-      Exception failure = null;
-      try {
-        componentManager.disableDecorators(plugin);
-      } catch (final Exception exception) {
-        failure = exception;
-      }
-      final var reverse = new ArrayList<>(enabledComponents);
-      java.util.Collections.reverse(reverse);
-      try {
-        runPhase(plugin, ComponentPhase.DISABLE, reverse);
-      } catch (final Exception exception) {
-        if (failure == null) {
-          failure = exception;
-        } else {
-          failure.addSuppressed(exception);
+    /** Guice creates {@link Scopes#SINGLETON} bindings with the injector, before ENABLE conditions are known. */
+    private static final @NotNull Scope LAZY_SINGLETON = new Scope() {
+        @Override
+        public <T> @NotNull Provider<T> scope(final @NotNull Key<T> key, final @NotNull Provider<T> unscoped) {
+            return Scopes.SINGLETON.scope(key, unscoped);
         }
-      }
-      if (failure != null) {
-        throw failure;
-      }
-    } finally {
-      executor.close();
+
+        @Override
+        public @NotNull String toString() {
+            return "ComponentModule.LAZY_SINGLETON";
+        }
+    };
+
+    private final @NotNull ComponentManager componentManager = new ComponentManager();
+    private final @NotNull Map<Class<? extends ComponentHandler>, ComponentHandler> handlers = new LinkedHashMap<>();
+    private final @NotNull Map<Class<? extends ComponentInterceptor>, ComponentInterceptor> interceptors =
+            new LinkedHashMap<>();
+    private final @NotNull Set<Class<? extends ComponentInterceptor>> globalInterceptors = new HashSet<>();
+    private final @NotNull ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+    private @NotNull List<ComponentDescriptor> components = List.of();
+    private @NotNull List<ComponentDescriptor> enabledComponents = List.of();
+
+    public ComponentModule() {
+        super(Component.class);
     }
-    WinterDiagnostics.log(plugin, "Disabled {} components", enabledComponents.size());
-    return true;
-  }
 
-  private void discoverExtensions(final WinterPlugin plugin) {
-    ServiceLoader.load(ComponentHandler.class, plugin.getClass().getClassLoader())
-        .forEach(handler -> handlers.putIfAbsent(handler.getClass(), handler));
-    ServiceLoader.load(ComponentInterceptor.class, plugin.getClass().getClassLoader())
-        .forEach(interceptor -> {
-          interceptors.putIfAbsent(interceptor.getClass(), interceptor);
-          globalInterceptors.add(interceptor.getClass());
-        });
-  }
-
-  private void registerExplicitHandlers(final ComponentDescriptor component) {
-    component.handlers().forEach(handler -> handlers.computeIfAbsent(handler, this::createInstance));
-  }
-
-  private void registerExplicitInterceptors(final ComponentDescriptor component) {
-    component.interceptors().forEach(interceptor -> interceptors.computeIfAbsent(interceptor, this::createInstance));
-  }
-
-  private void injectExtensions(final WinterPlugin plugin) {
-    handlers.values().forEach(plugin.getInjector()::injectMembers);
-    interceptors.values().forEach(plugin.getInjector()::injectMembers);
-  }
-
-  private List<ComponentHandler> orderedHandlers() {
-    return handlers.values().stream()
-        .sorted(Comparator.comparingInt(ComponentHandler::order).thenComparing(handler -> handler.getClass().getName()))
-        .toList();
-  }
-
-  private Collection<ComponentDescriptor> supportedComponents(final ComponentHandler handler) {
-    return components.stream().filter(component -> supports(handler, component)).toList();
-  }
-
-  private boolean supports(final ComponentHandler handler, final ComponentDescriptor component) {
-    return component.handlers().contains(handler.getClass()) || handler.supports(component.type());
-  }
-
-  private List<ComponentInterceptor> selectedInterceptors(final ComponentDescriptor component) {
-    final var selectedInterceptorTypes = new HashSet<>(globalInterceptors);
-    selectedInterceptorTypes.addAll(component.interceptors());
-    return selectedInterceptorTypes.stream()
-        .map(interceptors::get)
-        .filter(java.util.Objects::nonNull)
-        .sorted(Comparator.comparingInt(ComponentInterceptor::order)
-            .thenComparing(interceptor -> interceptor.getClass().getName()))
-        .toList();
-  }
-
-  private void runPhase(
-      final WinterPlugin plugin,
-      final ComponentPhase phase,
-      final List<ComponentDescriptor> ordered
-  ) throws Exception {
-    if (phase == ComponentPhase.DISABLE) {
-      CompletionException failure = null;
-      for (final var component : ordered) {
+    @Override
+    public boolean onLoad(final @NotNull WinterPlugin plugin) throws Exception {
         try {
-          executeComponent(plugin, phase, component);
-        } catch (final CompletionException exception) {
-          if (failure == null) {
-            failure = exception;
-          } else {
-            failure.addSuppressed(exception);
-          }
+            return loadComponents(plugin);
+        } catch (final Exception | Error failure) {
+            executor.close();
+            throw failure;
         }
-      }
-      if (failure != null) {
-        throw failure;
-      }
-      return;
     }
 
-    final var completion = new LinkedHashMap<Class<?>, CompletableFuture<Void>>();
-    for (final var component : ordered) {
-      final Runnable lifecycle = () -> executeComponent(plugin, phase, component);
-      // Constructors stay on the lifecycle thread: one may create a dependency that is not safe elsewhere.
-      if (component.async() && phase != ComponentPhase.INJECTION) {
-        final var dependencies = componentDependencies(component, ordered).stream()
-            .map(completion::get)
-            .filter(java.util.Objects::nonNull)
-            .toArray(CompletableFuture[]::new);
-        completion.put(
-            component.type(),
-            CompletableFuture.allOf(dependencies).thenRunAsync(lifecycle, executor)
-        );
-      } else {
+    private boolean loadComponents(final @NotNull WinterPlugin plugin) throws Exception {
+        initWire(plugin);
+        discoverExtensions(plugin);
+
+        final var discovered = new ArrayList<ComponentDescriptor>();
+        for (final var componentType : wire.getWiredClasses()) {
+            final var descriptor = ComponentDescriptor.from(componentType);
+            final var context = new ConditionContext(plugin, componentType, Stage.LOAD);
+            if (!evaluateConditions(componentType, Stage.LOAD, context, null)) {
+                plugin.getSLF4JLogger().debug("Skipped LOAD (condition failed) for {}", componentType.getSimpleName());
+                continue;
+            }
+
+            registerExplicitInterceptors(descriptor);
+            if (!componentManager.registerComponent(
+                    new ComponentContext(plugin, descriptor),
+                    selectedInterceptors(descriptor),
+                    ComponentPhase.LOAD,
+                    ComponentPhase.INJECTION)) {
+                plugin.getSLF4JLogger().debug("Discarded component during admission: {}", componentType.getName());
+                continue;
+            }
+            registerExplicitHandlers(descriptor);
+            discovered.add(descriptor);
+        }
+
+        components = ComponentOrder.resolve(discovered);
+        componentManager.loadDecorators(plugin);
+        runPhase(plugin, ComponentPhase.LOAD, components);
+        WinterDiagnostics.log(plugin, "Loaded {} components", components.size());
+        return true;
+    }
+
+    @Override
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public void configure(final @NotNull Binder binder) {
+        binder.bind(ComponentManager.class).toInstance(componentManager);
+        binder.bind(ReloadServiceManager.class).in(Scopes.SINGLETON);
+
+        for (final var component : components) {
+            final var conditional = hasCondition(component.type(), Stage.ENABLE);
+            binder.bind((Class) component.type()).in(conditional ? LAZY_SINGLETON : Scopes.SINGLETON);
+        }
+
+        componentManager.configureDecorators(binder);
+        orderedHandlers().forEach(handler -> handler.configure(binder, supportedComponents(handler)));
+    }
+
+    @Override
+    public boolean onEnable(final @NotNull WinterPlugin plugin) throws Exception {
+        injectExtensions(plugin);
+        componentManager.injectDecorators(plugin);
+        final var enabled = new ArrayList<ComponentDescriptor>();
+        for (final var component : components) {
+            final var context = new ConditionContext(plugin, component.type(), Stage.ENABLE);
+            if (evaluateConditions(component.type(), Stage.ENABLE, context, plugin.getInjector())
+                    && componentManager.admits(
+                            new ComponentContext(plugin, component),
+                            selectedInterceptors(component),
+                            ComponentPhase.ENABLE)) {
+                enabled.add(component);
+            } else {
+                plugin.getSLF4JLogger()
+                        .debug(
+                                "Skipped ENABLE (condition failed) for {}",
+                                component.type().getSimpleName());
+            }
+        }
+
+        enabledComponents = List.copyOf(enabled);
+        runPhase(plugin, ComponentPhase.INJECTION, enabledComponents);
+        runPhase(plugin, ComponentPhase.ENABLE, enabledComponents);
+        componentManager.enableDecorators(plugin, enabledComponents);
+        WinterDiagnostics.log(plugin, "Enabled {} components", enabled.size());
+        return true;
+    }
+
+    @Override
+    public boolean onDisable(final @NotNull WinterPlugin plugin) throws Exception {
+        try {
+            Exception failure = null;
+            try {
+                componentManager.disableDecorators(plugin);
+            } catch (final Exception exception) {
+                failure = exception;
+            }
+            final var reverse = new ArrayList<>(enabledComponents);
+            java.util.Collections.reverse(reverse);
+            try {
+                runPhase(plugin, ComponentPhase.DISABLE, reverse);
+            } catch (final Exception exception) {
+                if (failure == null) {
+                    failure = exception;
+                } else {
+                    failure.addSuppressed(exception);
+                }
+            }
+            if (failure != null) {
+                throw failure;
+            }
+        } finally {
+            executor.close();
+        }
+        WinterDiagnostics.log(plugin, "Disabled {} components", enabledComponents.size());
+        return true;
+    }
+
+    private void discoverExtensions(final @NotNull WinterPlugin plugin) {
+        ServiceLoader.load(ComponentHandler.class, plugin.getClass().getClassLoader())
+                .forEach(handler -> handlers.putIfAbsent(handler.getClass(), handler));
+        ServiceLoader.load(ComponentInterceptor.class, plugin.getClass().getClassLoader())
+                .forEach(interceptor -> {
+                    interceptors.putIfAbsent(interceptor.getClass(), interceptor);
+                    globalInterceptors.add(interceptor.getClass());
+                });
+    }
+
+    private void registerExplicitHandlers(final @NotNull ComponentDescriptor component) {
+        component.handlers().forEach(handler -> handlers.computeIfAbsent(handler, this::createInstance));
+    }
+
+    private void registerExplicitInterceptors(final @NotNull ComponentDescriptor component) {
+        component
+                .interceptors()
+                .forEach(interceptor -> interceptors.computeIfAbsent(interceptor, this::createInstance));
+    }
+
+    private void injectExtensions(final @NotNull WinterPlugin plugin) {
+        handlers.values().forEach(plugin.getInjector()::injectMembers);
+        interceptors.values().forEach(plugin.getInjector()::injectMembers);
+    }
+
+    private @NotNull List<ComponentHandler> orderedHandlers() {
+        return handlers.values().stream()
+                .sorted(Comparator.comparingInt(ComponentHandler::order)
+                        .thenComparing(handler -> handler.getClass().getName()))
+                .toList();
+    }
+
+    private @NotNull Collection<ComponentDescriptor> supportedComponents(final @NotNull ComponentHandler handler) {
+        return components.stream()
+                .filter(component -> supports(handler, component))
+                .toList();
+    }
+
+    private boolean supports(final @NotNull ComponentHandler handler, final @NotNull ComponentDescriptor component) {
+        return component.handlers().contains(handler.getClass()) || handler.supports(component.type());
+    }
+
+    private @NotNull List<ComponentInterceptor> selectedInterceptors(final @NotNull ComponentDescriptor component) {
+        final var selectedInterceptorTypes = new HashSet<>(globalInterceptors);
+        selectedInterceptorTypes.addAll(component.interceptors());
+        return selectedInterceptorTypes.stream()
+                .map(interceptors::get)
+                .filter(java.util.Objects::nonNull)
+                .sorted(Comparator.comparingInt(ComponentInterceptor::order)
+                        .thenComparing(interceptor -> interceptor.getClass().getName()))
+                .toList();
+    }
+
+    private void runPhase(
+            final @NotNull WinterPlugin plugin,
+            final @NotNull ComponentPhase phase,
+            final @NotNull List<ComponentDescriptor> ordered)
+            throws Exception {
+        if (phase == ComponentPhase.DISABLE) {
+            CompletionException failure = null;
+            for (final var component : ordered) {
+                try {
+                    executeComponent(plugin, phase, component);
+                } catch (final CompletionException exception) {
+                    if (failure == null) {
+                        failure = exception;
+                    } else {
+                        failure.addSuppressed(exception);
+                    }
+                }
+            }
+            if (failure != null) {
+                throw failure;
+            }
+            return;
+        }
+
+        final var completion = new LinkedHashMap<Class<?>, CompletableFuture<Void>>();
+        for (final var component : ordered) {
+            final Runnable lifecycle = () -> executeComponent(plugin, phase, component);
+            // Constructors stay on the lifecycle thread: one may create a dependency that is not safe elsewhere.
+            if (component.async() && phase != ComponentPhase.INJECTION) {
+                final var dependencies = componentDependencies(component, ordered).stream()
+                        .map(completion::get)
+                        .filter(java.util.Objects::nonNull)
+                        .toArray(CompletableFuture[]::new);
+                completion.put(
+                        component.type(), CompletableFuture.allOf(dependencies).thenRunAsync(lifecycle, executor));
+            } else {
+                await(completion.values());
+                lifecycle.run();
+                completion.put(component.type(), CompletableFuture.completedFuture(null));
+            }
+        }
         await(completion.values());
-        lifecycle.run();
-        completion.put(component.type(), CompletableFuture.completedFuture(null));
-      }
     }
-    await(completion.values());
-  }
 
-  private Set<Class<?>> componentDependencies(
-      final ComponentDescriptor component,
-      final Collection<ComponentDescriptor> allComponents
-  ) {
-    final var dependencies = new HashSet<>(component.after());
-    for (final var candidate : allComponents) {
-      if (candidate.before().contains(component.type())) {
-        dependencies.add(candidate.type());
-      }
-    }
-    return dependencies;
-  }
-
-  private void executeComponent(
-      final WinterPlugin plugin,
-      final ComponentPhase phase,
-      final ComponentDescriptor component
-  ) {
-    final var context = new ComponentContext(plugin, component);
-    final var selectedInterceptors = selectedInterceptors(component);
-
-    try {
-      for (final var interceptor : selectedInterceptors) {
-        interceptor.before(phase, context);
-      }
-      if (phase == ComponentPhase.INJECTION) {
-        context.instance();
-      }
-      for (final var handler : orderedHandlers()) {
-        if (supports(handler, component)) {
-          invoke(handler, phase, context);
+    private @NotNull Set<Class<?>> componentDependencies(
+            final @NotNull ComponentDescriptor component,
+            final @NotNull Collection<ComponentDescriptor> allComponents) {
+        final var dependencies = new HashSet<>(component.after());
+        for (final var candidate : allComponents) {
+            if (candidate.before().contains(component.type())) {
+                dependencies.add(candidate.type());
+            }
         }
-      }
-      for (var index = selectedInterceptors.size() - 1; index >= 0; index--) {
-        selectedInterceptors.get(index).after(phase, context);
-      }
-    } catch (final Throwable failure) {
-      for (final var interceptor : selectedInterceptors) {
+        return dependencies;
+    }
+
+    private void executeComponent(
+            final @NotNull WinterPlugin plugin,
+            final @NotNull ComponentPhase phase,
+            final @NotNull ComponentDescriptor component) {
+        final var context = new ComponentContext(plugin, component);
+        final var selectedInterceptors = selectedInterceptors(component);
+
         try {
-          interceptor.onFailure(phase, context, failure);
-        } catch (final Throwable callbackFailure) {
-          failure.addSuppressed(callbackFailure);
+            for (final var interceptor : selectedInterceptors) {
+                interceptor.before(phase, context);
+            }
+            if (phase == ComponentPhase.INJECTION) {
+                context.instance();
+            }
+            for (final var handler : orderedHandlers()) {
+                if (supports(handler, component)) {
+                    invoke(handler, phase, context);
+                }
+            }
+            for (var index = selectedInterceptors.size() - 1; index >= 0; index--) {
+                selectedInterceptors.get(index).after(phase, context);
+            }
+        } catch (final Throwable failure) {
+            for (final var interceptor : selectedInterceptors) {
+                try {
+                    interceptor.onFailure(phase, context, failure);
+                } catch (final Throwable callbackFailure) {
+                    failure.addSuppressed(callbackFailure);
+                }
+            }
+            throw new CompletionException(failure);
         }
-      }
-      throw new CompletionException(failure);
     }
-  }
 
-  private void invoke(
-      final ComponentHandler handler,
-      final ComponentPhase phase,
-      final ComponentContext context
-  ) throws Exception {
-    switch (phase) {
-      case LOAD -> handler.onLoad(context);
-      case INJECTION -> handler.onInjection(context);
-      case ENABLE -> handler.onEnable(context);
-      case DISABLE -> handler.onDisable(context);
+    private void invoke(
+            final @NotNull ComponentHandler handler,
+            final @NotNull ComponentPhase phase,
+            final @NotNull ComponentContext context)
+            throws Exception {
+        switch (phase) {
+            case LOAD -> handler.onLoad(context);
+            case INJECTION -> handler.onInjection(context);
+            case ENABLE -> handler.onEnable(context);
+            case DISABLE -> handler.onDisable(context);
+        }
     }
-  }
 
-  private void await(final Collection<CompletableFuture<Void>> futures) throws Exception {
-    try {
-      CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new)).join();
-    } catch (final CompletionException exception) {
-      final var cause = exception.getCause();
-      if (cause instanceof final Exception checked) {
-        throw checked;
-      }
-      throw exception;
+    private void await(final @NotNull Collection<CompletableFuture<Void>> futures) throws Exception {
+        try {
+            CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new)).join();
+        } catch (final CompletionException exception) {
+            final var cause = exception.getCause();
+            if (cause instanceof final Exception checked) {
+                throw checked;
+            }
+            throw exception;
+        }
     }
-  }
 
-  private <T> T createInstance(final Class<T> type) {
-    try {
-      return type.getDeclaredConstructor().newInstance();
-    } catch (final ReflectiveOperationException exception) {
-      throw new IllegalStateException("Cannot create component extension " + type.getName(), exception);
+    private <T> @NotNull T createInstance(final @NotNull Class<T> type) {
+        try {
+            return type.getDeclaredConstructor().newInstance();
+        } catch (final ReflectiveOperationException exception) {
+            throw new IllegalStateException("Cannot create component extension " + type.getName(), exception);
+        }
     }
-  }
 }

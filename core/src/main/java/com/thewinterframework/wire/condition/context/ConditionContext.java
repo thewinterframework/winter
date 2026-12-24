@@ -6,26 +6,27 @@ import org.jetbrains.annotations.NotNull;
 
 public class ConditionContext {
 
-  private final WinterPlugin plugin;
-  private final Class<?> component;
-  private final Stage stage;
+    private final @NotNull WinterPlugin plugin;
+    private final @NotNull Class<?> component;
+    private final @NotNull Stage stage;
 
-  public ConditionContext(final WinterPlugin plugin, final Class<?> component, final @NotNull Stage stage) {
-    this.plugin = plugin;
-    this.component = component;
-    this.stage = stage;
-  }
+    public ConditionContext(
+            final @NotNull WinterPlugin plugin, final @NotNull Class<?> component, final @NotNull Stage stage) {
+        this.plugin = plugin;
+        this.component = component;
+        this.stage = stage;
+    }
 
-  public WinterPlugin getPlugin() {
-    return plugin;
-  }
+    public @NotNull WinterPlugin getPlugin() {
+        return plugin;
+    }
 
-  public Class<?> getComponent() {
-    return component;
-  }
+    public @NotNull Class<?> getComponent() {
+        return component;
+    }
 
-  /** Returns the stage being evaluated. */
-  public @NotNull Stage getStage() {
-    return stage;
-  }
+    /** Returns the stage being evaluated. */
+    public @NotNull Stage getStage() {
+        return stage;
+    }
 }

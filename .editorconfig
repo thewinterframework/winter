@@ -1,6 +1,12 @@
-root=true
+root = true
 
-[*.{groovy,java,kt,xml}]
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
 indent_style = space
+indent_size = 4
+max_line_length = 120
+
+[*.{yml,yaml}]
 indent_size = 2
-continuation_indent_size = 4
