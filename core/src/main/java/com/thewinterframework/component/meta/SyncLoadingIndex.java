@@ -1,9 +1,6 @@
 package com.thewinterframework.component.meta;
 
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Map;
@@ -31,13 +28,7 @@ public final class SyncLoadingIndex {
         try {
             final var resources = loader.getResources(RESOURCE);
             while (resources.hasMoreElements()) {
-                try (final var reader = new BufferedReader(
-                        new InputStreamReader(resources.nextElement().openStream(), StandardCharsets.UTF_8))) {
-                    reader.lines()
-                            .map(String::trim)
-                            .filter(line -> !line.isEmpty())
-                            .forEach(names::add);
-                }
+                names.addAll(IndexFile.read(resources.nextElement()));
             }
         } catch (final IOException exception) {
             throw new IllegalStateException("Cannot read Winter sync-loading metadata", exception);

@@ -1,11 +1,9 @@
 package com.thewinterframework.processor.component;
 
+import com.thewinterframework.component.meta.IndexFile;
 import com.thewinterframework.processor.context.ProcessorContext;
 import com.thewinterframework.processor.template.TemplateBuilder;
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -102,24 +100,17 @@ public final class ExposedServicesProcessor {
         final var services = new TreeMap<String, String>();
         try {
             for (final var resource : ComponentMetadataProcessor.processorPathResources(INDEX)) {
-                try (final var reader =
-                        new BufferedReader(new InputStreamReader(resource.openStream(), StandardCharsets.UTF_8))) {
-                    for (final var line : reader.lines()
-                            .map(String::trim)
-                            .filter(entry -> !entry.isEmpty())
-                            .toList()) {
-                        final var separator = line.indexOf('=');
-                        if (separator < 1 || separator == line.length() - 1) {
-                            throw new IllegalStateException("Malformed Winter exposed service: " + line);
-                        }
-                        final var contract = line.substring(0, separator);
-                        final var api = line.substring(separator + 1);
-                        final var previous = services.putIfAbsent(contract, api);
-                        if (previous != null && !previous.equals(api)) {
-                            context.messager()
-                                    .printError(
-                                            "Contract " + contract + " is exposed by both " + previous + " and " + api);
-                        }
+                for (final var line : IndexFile.read(resource)) {
+                    final var separator = line.indexOf('=');
+                    if (separator < 1 || separator == line.length() - 1) {
+                        throw new IllegalStateException("Malformed Winter exposed service: " + line);
+                    }
+                    final var contract = line.substring(0, separator);
+                    final var api = line.substring(separator + 1);
+                    final var previous = services.putIfAbsent(contract, api);
+                    if (previous != null && !previous.equals(api)) {
+                        context.messager()
+                                .printError("Contract " + contract + " is exposed by both " + previous + " and " + api);
                     }
                 }
             }

@@ -13,18 +13,16 @@ import com.thewinterframework.component.annotation.HandledBy;
 import com.thewinterframework.component.annotation.InterceptedBy;
 import com.thewinterframework.component.annotation.SyncLoading;
 import com.thewinterframework.component.decorator.ComponentDecorator;
+import com.thewinterframework.component.meta.IndexFile;
 import com.thewinterframework.component.meta.SyncLoadingIndex;
 import com.thewinterframework.plugin.module.PluginModule;
 import com.thewinterframework.processor.WinterProcessor;
 import com.thewinterframework.processor.clazz.ClassWireProcessor;
 import com.thewinterframework.processor.context.ProcessorContext;
 import com.thewinterframework.service.annotation.expose.Expose;
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStreamReader;
 import java.io.Writer;
 import java.net.URL;
-import java.nio.charset.StandardCharsets;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -420,13 +418,7 @@ public final class ComponentMetadataProcessor {
     private void loadExternalIndexes() {
         try {
             for (final var resource : processorPathResources(EXTERNAL_INDEX)) {
-                try (final var reader =
-                        new BufferedReader(new InputStreamReader(resource.openStream(), StandardCharsets.UTF_8))) {
-                    reader.lines()
-                            .map(String::trim)
-                            .filter(line -> !line.isEmpty())
-                            .forEach(this::readEntry);
-                }
+                IndexFile.read(resource).forEach(this::readEntry);
             }
         } catch (final IOException exception) {
             throw new IllegalStateException("Cannot read Winter external component indexes", exception);
