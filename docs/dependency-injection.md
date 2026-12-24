@@ -31,7 +31,7 @@ public final class SqlProfileRepository implements ProfileRepository {
 }
 ```
 
-For custom setup, implement `PluginModule.configure(Binder)` or override `PaperWinterPlugin.configure(Binder)`. Avoid declaring the same interface binding through multiple routes; Guice rejects duplicate explicit bindings.
+For custom setup, implement `PluginModule.configure(Binder)` or override `PaperWinterPlugin.configure(Binder)`. Avoid declaring the same interface binding through multiple routes; Guice rejects duplicate explicit bindings. Two `@Primary` components for one interface stop the plugin from loading, with both classes in the message.
 
 ## Providers
 

@@ -8,6 +8,7 @@ import com.thewinterframework.component.annotation.SyncLoading;
 
 @SyncLoading
 public class ExposeAPIModule implements ProcessorModule {
+  private <PLUGIN>API api;
 
   @Override
   public void configure(final Binder binder) {
@@ -16,8 +17,17 @@ public class ExposeAPIModule implements ProcessorModule {
 
   @Override
   public boolean onEnable(final WinterPlugin plugin) {
-    final var apiImpl = plugin.getInjector().getInstance(<PLUGIN>API.class);
-    <PLUGIN>API.Provider.setInstance(apiImpl);
+    api = plugin.getInjector().getInstance(<PLUGIN>API.class);
+    <PLUGIN>API.Provider.setInstance(api);
+    return true;
+  }
+
+  @Override
+  public boolean onDisable(final WinterPlugin plugin) {
+    if (api != null) {
+      <PLUGIN>API.Provider.clearInstance(api);
+      api = null;
+    }
     return true;
   }
 }

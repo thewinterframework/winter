@@ -4,10 +4,14 @@ import com.google.inject.Binder;
 import com.thewinterframework.component.admission.ComponentDecision;
 import com.thewinterframework.component.context.ComponentContext;
 import com.thewinterframework.component.lifecycle.ComponentPhase;
+import com.thewinterframework.component.meta.ComponentDescriptor;
 import com.thewinterframework.plugin.WinterPlugin;
 import com.thewinterframework.utils.reflect.AnnotatedMethodHandle;
 
+import org.jetbrains.annotations.NotNull;
+
 import java.lang.annotation.Annotation;
+import java.util.List;
 
 /** Handles a reusable type- or method-level component decorator. */
 public interface ComponentDecoratorHandler<A extends Annotation> {
@@ -40,6 +44,15 @@ public interface ComponentDecoratorHandler<A extends Annotation> {
   }
 
   default void onPluginLoad(final WinterPlugin plugin) {
+  }
+
+  /**
+   * Reports which components passed ENABLE admission, in component order, before {@link #onPluginEnable}. Handlers must
+   * not run callbacks for any other component.
+   *
+   * @param enabled the enabled components
+   */
+  default void onComponentsEnabled(final @NotNull List<@NotNull ComponentDescriptor> enabled) {
   }
 
   default void onPluginEnable(final WinterPlugin plugin) {

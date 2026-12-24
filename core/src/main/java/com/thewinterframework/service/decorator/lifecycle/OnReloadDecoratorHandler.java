@@ -20,6 +20,12 @@ public class OnReloadDecoratorHandler extends LifeCycleDecoratorHandler<OnReload
     return annotation.before();
   }
 
+  /** A reload manager may be used on its own, without running the plugin phases. */
+  @Override
+  protected boolean requiresEnabledComponents() {
+    return false;
+  }
+
   /**
    * Add a runnable to the on reload graph.
    *

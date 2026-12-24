@@ -11,7 +11,7 @@ public class OnEnableDecoratorHandler extends LifeCycleDecoratorHandler<OnEnable
 
   @Override
   public void onPluginEnable(final WinterPlugin plugin) {
-    executeInternally(plugin);
+    orderedMethods().forEach(method -> invoke(method, plugin));
   }
 
   @Override

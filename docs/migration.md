@@ -9,6 +9,12 @@ Winter 4 is in development on the `4.0.0` branch.
 3. **Expressions fail loudly:** a misspelled property or method used to become `null`, which made `@RequiresExpr` skip the component silently. It now throws `IllegalArgumentException`. Missing map and YAML keys are still `null`; use `?.` to read through them.
 4. **Expressions only read:** assignments, loops, lambdas, `new`, and JDK reflection are rejected.
 5. **Custom `ExpressionResolver`:** implement `addContextSupplier`.
+6. **Enable failures stop the plugin:** an `@OnEnable` method that throws used to be logged while the plugin stayed enabled. The plugin now fails to enable. Catch the exception yourself if the failure is acceptable.
+7. **Lifecycle order:** `@OnEnable` and `@OnReload` follow component order, and `@OnDisable` the reverse. They used to follow class names.
+8. **Conditions are honored:** a component with a false `@RequiresExpr` is no longer constructed, enabled, or scheduled. `@RequiresPlugin` now works on Paper, so components it wrongly skipped will start running.
+9. **Inherited methods:** annotated methods of superclasses now run. Remove manual `super` calls that would run them twice.
+10. **Duplicate `@Primary`:** two components for one interface now stop the plugin from loading.
+11. **Custom platform code:** implement `PlatformPluginManager.isPluginInstalled`, `SchedulerMethod.service`, and pass a `Stage` to `ConditionContext`. `ComponentManager.enableDecorators` takes the enabled components, and `ScheduledAtMethod.ParsedScheduledAtTime` and `LifeCycleDecoratorHandler.executeInternally` are gone.
 
 ## From Winter 2 to Winter 3
 

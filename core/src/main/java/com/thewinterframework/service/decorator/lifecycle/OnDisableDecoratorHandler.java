@@ -11,7 +11,26 @@ public class OnDisableDecoratorHandler extends LifeCycleDecoratorHandler<OnDisab
 
   @Override
   public void onPluginDisable(final WinterPlugin plugin) {
-    executeInternally(plugin);
+    IllegalStateException failure = null;
+    for (final var method : orderedMethods()) {
+      try {
+        invoke(method, plugin);
+      } catch (final IllegalStateException exception) {
+        if (failure == null) {
+          failure = exception;
+        } else {
+          failure.addSuppressed(exception);
+        }
+      }
+    }
+    if (failure != null) {
+      throw failure;
+    }
+  }
+
+  @Override
+  protected boolean reversed() {
+    return true;
   }
 
   @Override

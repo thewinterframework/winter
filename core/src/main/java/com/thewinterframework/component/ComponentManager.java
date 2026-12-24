@@ -19,6 +19,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -172,7 +173,8 @@ public class ComponentManager {
     decorators.values().forEach(handler -> handler.onConfigure(binder));
   }
 
-  public void enableDecorators(final WinterPlugin plugin) {
+  public void enableDecorators(final WinterPlugin plugin, final @NotNull List<@NotNull ComponentDescriptor> enabled) {
+    decorators.values().forEach(handler -> handler.onComponentsEnabled(enabled));
     decorators.values().forEach(handler -> handler.onPluginEnable(plugin));
   }
 

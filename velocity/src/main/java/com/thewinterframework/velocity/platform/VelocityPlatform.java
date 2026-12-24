@@ -2,6 +2,7 @@ package com.thewinterframework.velocity.platform;
 
 import com.thewinterframework.plugin.platform.PlatformPluginManager;
 import com.velocitypowered.api.proxy.ProxyServer;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.Objects;
 
@@ -20,7 +21,13 @@ public final class VelocityPlatform implements PlatformPluginManager {
   }
 
   @Override
-  public boolean isPluginEnabled(final String pluginId) {
+  public boolean isPluginInstalled(final @NotNull String pluginId) {
     return server.getPluginManager().getPlugin(pluginId).isPresent();
+  }
+
+  /** Velocity has no enabled state, so an installed plugin counts as enabled. */
+  @Override
+  public boolean isPluginEnabled(final @NotNull String pluginId) {
+    return isPluginInstalled(pluginId);
   }
 }

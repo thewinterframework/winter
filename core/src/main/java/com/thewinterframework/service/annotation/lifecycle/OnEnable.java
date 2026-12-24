@@ -17,8 +17,9 @@ import java.lang.annotation.Target;
 public @interface OnEnable {
 
   /**
-   * The priority of this method. The higher the priority, the earlier it will be executed
-   * @return The priority of this method
+   * Runs this method after the enable methods of other components. By default, methods follow component order.
+   *
+   * @return The components that must be enabled before this one
    */
   Class<?>[] after() default {};
 }

@@ -1,0 +1,311 @@
+package com.thewinterframework.runtime;
+
+import com.thewinterframework.processor.WinterProcessor;
+import com.thewinterframework.service.ReloadServiceManager;
+import com.thewinterframework.service.processor.ExposeAnnotationProcessorAPI;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import javax.tools.ToolProvider;
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** Compiles small plugins with the real processors and runs them through every phase. */
+class PluginRuntimeTest {
+
+  private static final String IMPORTS = """
+      package test;
+      import com.google.inject.*;
+      import com.thewinterframework.component.annotation.*;
+      import com.thewinterframework.service.annotation.expose.*;
+      import com.thewinterframework.service.annotation.injection.*;
+      import com.thewinterframework.service.annotation.lifecycle.*;
+      import com.thewinterframework.service.annotation.scheduler.*;
+      import com.thewinterframework.wire.condition.common.expression.*;
+      import com.thewinterframework.wire.condition.common.plugin.*;
+      import static com.thewinterframework.runtime.TestWinterPlugin.EVENTS;
+      """;
+
+  /** Records its constructor, enable, task, reload and disable. */
+  private static final String TRACED_BODY = """
+      {
+        public Traced() { EVENTS.add("constructor"); }
+        @OnEnable public void enable() { EVENTS.add("enable"); }
+        @RepeatingTask(every = "1", unit = "SECONDS") public void task() { }
+        @OnDisable public void disable() { EVENTS.add("disable"); }
+      }
+      """;
+
+  @TempDir
+  Path directory;
+
+  private final List<URLClassLoader> loaders = new ArrayList<>();
+
+  @BeforeEach
+  void clearEvents() {
+    TestWinterPlugin.EVENTS.clear();
+  }
+
+  @AfterEach
+  void closeLoaders() throws Exception {
+    for (final var loader : loaders) {
+      loader.close();
+    }
+  }
+
+  @Test
+  void aFalseEnableConditionKeepsTheComponentInert() throws Exception {
+    final var plugin = plugin("@Component @RequiresExpr(\"false\") public class Traced " + TRACED_BODY);
+
+    assertTrue(plugin.load() && plugin.enable() && plugin.disable());
+    assertEquals(List.of(), events());
+  }
+
+  @Test
+  void aTrueEnableConditionRunsTheWholeLifecycle() throws Exception {
+    final var plugin = plugin("@Component @RequiresExpr(\"true\") public class Traced " + TRACED_BODY);
+
+    assertTrue(plugin.load() && plugin.enable() && plugin.disable());
+    assertEquals(List.of("constructor", "disable", "enable", "scheduled"), events().stream().sorted().toList());
+  }
+
+  @Test
+  void requiredPluginOnlyHasToBeEnabledWhenThisPluginEnables() throws Exception {
+    final var plugin = plugin("@Component @RequiresPlugin(\"Vault\") public class Traced " + TRACED_BODY);
+    plugin.installedPlugins.add("Vault");
+    assertTrue(plugin.load());
+
+    plugin.enabledPlugins.add("Vault");
+    assertTrue(plugin.enable());
+    assertTrue(events().contains("enable"));
+  }
+
+  @Test
+  void aRequiredPluginThatIsMissingOrFailedKeepsTheComponentInert() throws Exception {
+    final var source = "@Component @RequiresPlugin(\"Vault\") public class Traced " + TRACED_BODY;
+    final var missing = plugin(source);
+    assertTrue(missing.load() && missing.enable() && missing.disable());
+
+    final var failed = plugin(source);
+    failed.installedPlugins.add("Vault");
+    assertTrue(failed.load() && failed.enable() && failed.disable());
+    assertEquals(List.of(), events());
+  }
+
+  @Test
+  void aFailingEnableMethodFailsThePlugin() throws Exception {
+    final var plugin = plugin("""
+        @Component public class Broken {
+          @OnEnable public void enable() { throw new IllegalStateException("boom"); }
+        }
+        """);
+
+    assertTrue(plugin.load());
+    assertFalse(plugin.enable());
+  }
+
+  @Test
+  void everyDisableMethodRunsWhenOneFails() throws Exception {
+    final var plugin = plugin(
+        disabling("First", "EVENTS.add(\"first\");"),
+        disabling("Middle", "throw new IllegalStateException(\"boom\");"),
+        disabling("Last", "EVENTS.add(\"last\");"));
+
+    assertTrue(plugin.load() && plugin.enable());
+    assertFalse(plugin.disable());
+    assertEquals(List.of("first", "last"), events().stream().sorted().toList());
+  }
+
+  @Test
+  void lifecycleMethodsFollowComponentOrderAndDisableInReverse() throws Exception {
+    final var plugin = plugin(
+        ordered("@LoadAfter(Zebra.class)", "Alpha"),
+        ordered("", "Zebra"),
+        ordered("@ComponentPriority(-10)", "Priority"));
+
+    assertTrue(plugin.load() && plugin.enable());
+    assertEquals(List.of("Priority on", "Zebra on", "Alpha on"), events());
+    TestWinterPlugin.EVENTS.clear();
+    assertTrue(plugin.disable());
+    assertEquals(List.of("Alpha off", "Zebra off", "Priority off"), events());
+  }
+
+  @Test
+  void componentOrderHoldsNextToMethodOrder() throws Exception {
+    final var plugin = plugin(
+        """
+        @Component @ComponentPriority(-10) public class Alpha {
+          @OnEnable(after = Zebra.class) public void on() { EVENTS.add("Alpha on"); }
+          @OnDisable public void off() { EVENTS.add("Alpha off"); }
+        }
+        """,
+        ordered("@LoadAfter(Alpha.class)", "Middle"),
+        ordered("", "Zebra"));
+
+    assertTrue(plugin.load() && plugin.enable());
+    assertEquals(List.of("Zebra on", "Alpha on", "Middle on"), events());
+  }
+
+  @Test
+  void aContradictoryDisableOrderStopsStartup() throws Exception {
+    final var plugin = plugin(
+        """
+        @Component @LoadBefore(Last.class) public class First {
+          @OnEnable public void on() { EVENTS.add("on"); }
+          @OnDisable(before = Last.class) public void off() { }
+        }
+        """,
+        "@Component public class Last { @OnDisable public void off() { } }");
+
+    assertTrue(plugin.load());
+    assertFalse(plugin.enable());
+    assertEquals(List.of(), events());
+  }
+
+  @Test
+  void inheritedLifecycleMethodsRunOnceUnlessOverridden() throws Exception {
+    final var plugin = plugin(
+        """
+        public abstract class Base<T> {
+          @OnEnable public void inherited() { EVENTS.add("inherited " + getClass().getSimpleName()); }
+          @OnEnable private void hidden() { EVENTS.add("private " + getClass().getSimpleName()); }
+          @OnEnable public Object covariant() { EVENTS.add("base"); return null; }
+        }
+        """,
+        """
+        @Component public class Child extends Base<String> {
+          @Override @OnEnable public String covariant() { EVENTS.add("covariant"); return null; }
+        }
+        """,
+        """
+        @Component public class Silent extends Base<String> {
+          @Override public void inherited() { EVENTS.add("never"); }
+          @Override public Object covariant() { EVENTS.add("never"); return null; }
+        }
+        """);
+
+    assertTrue(plugin.load() && plugin.enable());
+    assertEquals(List.of("covariant", "inherited Child", "private Child", "private Silent"),
+        events().stream().sorted().toList());
+  }
+
+  @Test
+  void reloadSkipsComponentsThatWereNotEnabled() throws Exception {
+    final var plugin = plugin(
+        """
+        @Component @RequiresExpr("false") public class Off {
+          @OnReload public void reload() { EVENTS.add("off"); }
+        }
+        """,
+        """
+        @Component public class On {
+          @OnReload public void reload() { EVENTS.add("on"); }
+        }
+        """);
+
+    assertTrue(plugin.load() && plugin.enable());
+    assertTrue(plugin.getInjector().getInstance(ReloadServiceManager.class).reload().result());
+    assertEquals(List.of("on"), events());
+  }
+
+  @Test
+  void twoPrimaryImplementationsOfOneContractFailToLoad() throws Exception {
+    final var plugin = plugin(
+        "public interface Contract { }",
+        "@Component @Primary public class One implements Contract { }",
+        "@Component @Primary(Contract.class) public class Two implements Contract { }");
+
+    assertFalse(plugin.load());
+  }
+
+  @Test
+  void primaryAndExternalCanNameTheSameImplementation() throws Exception {
+    final var plugin = plugin(
+        "@Expose public interface Contract { }",
+        "@External @Primary public class One implements Contract { }");
+
+    assertTrue(plugin.load() && plugin.enable());
+  }
+
+  @Test
+  void theExposedApiIsReleasedOnDisable() throws Exception {
+    final var sources = List.of("@Expose public interface Contract { }",
+        "@Component @Primary public class One implements Contract { }");
+    final var plugin = plugin("winter.expose.bypass-api=true", sources.toArray(String[]::new));
+    final var getInstance = plugin.getClass().getClassLoader().loadClass("test.TestPluginAPI$Provider")
+        .getMethod("getInstance");
+
+    assertTrue(plugin.load() && plugin.enable());
+    getInstance.invoke(null);
+    assertTrue(plugin.disable());
+    assertThrows(ReflectiveOperationException.class, () -> getInstance.invoke(null));
+
+    final var restarted = (TestWinterPlugin) plugin.getClass().getDeclaredConstructor().newInstance();
+    assertTrue(restarted.load() && restarted.enable());
+    getInstance.invoke(null);
+  }
+
+  private static List<String> events() {
+    return List.copyOf(TestWinterPlugin.EVENTS);
+  }
+
+  private static String disabling(final String name, final String body) {
+    return "@Component public class %s { @OnDisable public void off() { %s } }".formatted(name, body);
+  }
+
+  private static String ordered(final String annotations, final String name) {
+    return """
+        @Component %1$s public class %2$s {
+          @OnEnable public void on() { EVENTS.add("%2$s on"); }
+          @OnDisable public void off() { EVENTS.add("%2$s off"); }
+        }
+        """.formatted(annotations, name);
+  }
+
+  private TestWinterPlugin plugin(final String first, final String... others) throws Exception {
+    final var hasProperties = first.startsWith("winter.");
+    final var sources = new ArrayList<>(List.of(others));
+    if (!hasProperties) {
+      sources.addFirst(first);
+    }
+    sources.add("""
+        @com.thewinterframework.plugin.WinterBootPlugin
+        public class TestPlugin extends com.thewinterframework.runtime.TestWinterPlugin { }
+        """);
+
+    final var root = Files.createTempDirectory(directory, "plugin");
+    final var output = Files.createDirectories(root.resolve("build/classes/java/main"));
+    Files.writeString(root.resolve("build.gradle.kts"), "");
+    final var resources = Files.createDirectories(root.resolve("src/main/resources"));
+    Files.writeString(resources.resolve("winter.properties"), hasProperties ? first : "");
+    final var files = new ArrayList<Path>();
+    for (final var source : sources) {
+      final var name = source.replaceAll("(?s).*?public (?:abstract )?(?:class|interface) (\\w+).*", "$1");
+      files.add(Files.writeString(root.resolve(name + ".java"), IMPORTS + source, StandardCharsets.UTF_8));
+    }
+
+    final var compiler = ToolProvider.getSystemJavaCompiler();
+    try (final var manager = compiler.getStandardFileManager(null, null, StandardCharsets.UTF_8)) {
+      final var task = compiler.getTask(null, manager, null,
+          List.of("-classpath", System.getProperty("java.class.path"), "-d", output.toString(), "-parameters"),
+          null, manager.getJavaFileObjectsFromPaths(files));
+      task.setProcessors(List.of(new ExposeAnnotationProcessorAPI(), new WinterProcessor()));
+      assertEquals(Boolean.TRUE, task.call());
+    }
+    final var loader = new URLClassLoader(new URL[]{output.toUri().toURL()}, getClass().getClassLoader());
+    loaders.add(loader);
+    return (TestWinterPlugin) loader.loadClass("test.TestPlugin").getDeclaredConstructor().newInstance();
+  }
+}

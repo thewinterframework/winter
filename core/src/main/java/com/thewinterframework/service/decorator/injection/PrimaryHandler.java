@@ -1,7 +1,6 @@
 package com.thewinterframework.service.decorator.injection;
 
 import com.google.inject.Binder;
-import com.google.inject.Singleton;
 import com.thewinterframework.service.annotation.injection.Primary;
 import com.thewinterframework.component.decorator.ComponentDecoratorHandler;
 
@@ -22,7 +21,7 @@ public class PrimaryHandler implements ComponentDecoratorHandler<Primary> {
   public void onDiscoverOnType(final Class<?> service, final Primary annotation) {
     final var superType = annotation.value();
     if (superType != Void.class) {
-      bindAsMap.put(superType, service);
+      bind(superType, service);
       return;
     }
 
@@ -32,7 +31,15 @@ public class PrimaryHandler implements ComponentDecoratorHandler<Primary> {
     }
 
     final var firstInterface = interfaces[0];
-    bindAsMap.put(firstInterface, service);
+    bind(firstInterface, service);
+  }
+
+  private void bind(final Class<?> contract, final Class<?> implementation) {
+    final var previous = bindAsMap.putIfAbsent(contract, implementation);
+    if (previous != null && previous != implementation) {
+      throw new IllegalStateException("Both " + previous.getName() + " and " + implementation.getName()
+          + " are @Primary for " + contract.getName());
+    }
   }
 
   @Override
@@ -41,7 +48,8 @@ public class PrimaryHandler implements ComponentDecoratorHandler<Primary> {
       final var superType = (Class) entry.getKey();
       final var impl = (Class) entry.getValue();
 
-      binder.bind(superType).to(impl).in(Singleton.class);
+      // The implementation is already a singleton; an unscoped link also matches the one @External generates.
+      binder.bind(superType).to(impl);
     }
   }
 }

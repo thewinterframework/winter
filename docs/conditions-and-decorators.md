@@ -11,7 +11,7 @@ public final class EconomyBridge {
 }
 ```
 
-`@RequiresPlugin` evaluates during LOAD through the platform plugin manager. A failed LOAD condition prevents registration and binding. `@RequiresExpr("settings.enabled")` evaluates a JEXL boolean expression during ENABLE, after the injector exists. A failed ENABLE condition leaves the class bound but skips component injection and enable/disable callbacks.
+`@RequiresPlugin` checks twice: at LOAD the plugin must be installed, and at ENABLE it must be running. If it is installed but not running, Winter skips the component and logs a warning, so declare it as a dependency that loads first. A failed LOAD condition prevents registration and binding. `@RequiresExpr("settings.enabled")` evaluates a JEXL boolean expression during ENABLE, after the injector exists. A failed ENABLE condition leaves the class bound, but Winter does not construct it, call its lifecycle methods, or schedule its tasks. It is still constructed if another component injects it.
 
 Create a condition by annotating your annotation type with `@Requires(MyCondition.class)` and implementing `ComponentCondition`:
 
@@ -29,11 +29,17 @@ public final class MyCondition implements ComponentCondition {
 }
 ```
 
+Override `appliesTo(stage)` to evaluate a condition at both LOAD and ENABLE; `context.getStage()` tells them apart.
+
 LOAD conditions are constructed reflectively because Guice does not yet exist. ENABLE conditions are obtained from Guice. `Stage.DISABLE` exists in the enum, but component admission currently evaluates conditions at LOAD and ENABLE. Use module or decorator cleanup for disable behavior.
 
 ## Built-in lifecycle decorators
 
-`@OnEnable` and `@OnDisable` mark component methods for plugin enable and disable callbacks. `@OnReload` adds a method to `ReloadServiceManager.reload()`; code can also add a `Runnable` through `addOnReload`. The annotations expose class dependency arrays such as `after`/`before` where supported. They are method decorators, so the containing class still needs `@Component` or a component stereotype.
+`@OnEnable` and `@OnDisable` mark component methods for plugin enable and disable callbacks. `@OnReload` adds a method to `ReloadServiceManager.reload()`; code can also add a `Runnable` through `addOnReload`. These methods follow component order (`@LoadAfter`, `@LoadBefore`, `@ComponentPriority`), and `@OnDisable` runs in reverse. The `after`/`before` arrays add constraints for a single method; constraints that contradict each other fail as a cycle. Methods inherited from a superclass also run, unless the component overrides them without the annotation.
+
+If an `@OnEnable` method throws, the plugin fails to enable. If an `@OnDisable` method throws, the remaining ones still run and the failure is reported at the end.
+
+ They are method decorators, so the containing class still needs `@Component` or a component stereotype.
 
 ```java
 @Component

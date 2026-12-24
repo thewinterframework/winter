@@ -16,14 +16,16 @@ import java.lang.annotation.Target;
 @ComponentDecorator(OnReloadDecoratorHandler.class)
 public @interface OnReload {
   /**
-   * The priority of this method. The higher the priority, the earlier it will be executed
-   * @return The priority of this method
+   * Runs this method after the reload methods of other components.
+   *
+   * @return The components that must be reloaded before this one
    */
   Class<?>[] after() default {};
 
   /**
-   * The priority of this method. The higher the priority, the earlier it will be executed
-   * @return The priority of this method
+   * Runs this method before the reload methods of other components.
+   *
+   * @return The components that must be reloaded after this one
    */
   Class<?>[] before() default {};
 }

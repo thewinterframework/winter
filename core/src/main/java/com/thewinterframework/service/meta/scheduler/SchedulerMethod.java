@@ -7,6 +7,9 @@ import com.thewinterframework.plugin.WinterPlugin;
  */
 public interface SchedulerMethod {
 
+  /** Returns the component that declares the method. */
+  Class<?> service();
+
   /**
    * Schedules this method to be executed by the plugin.
    *

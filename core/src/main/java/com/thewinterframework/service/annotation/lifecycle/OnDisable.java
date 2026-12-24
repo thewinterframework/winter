@@ -18,8 +18,10 @@ import java.lang.annotation.Target;
 public @interface OnDisable {
 
   /**
-   * This indicates the priority of the method.
-   * @return The classes to call before this method
+   * Runs this method before the disable methods of other components. By default, components are disabled in the
+   * opposite of component order.
+   *
+   * @return The components that must be disabled after this one
    */
   Class<?>[] before() default {};
 }

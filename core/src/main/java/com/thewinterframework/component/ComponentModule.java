@@ -1,6 +1,9 @@
 package com.thewinterframework.component;
 
 import com.google.inject.Binder;
+import com.google.inject.Key;
+import com.google.inject.Provider;
+import com.google.inject.Scope;
 import com.google.inject.Scopes;
 import com.thewinterframework.component.annotation.Component;
 import com.thewinterframework.component.annotation.SyncLoading;
@@ -12,6 +15,7 @@ import com.thewinterframework.component.meta.ComponentDescriptor;
 import com.thewinterframework.component.meta.ComponentOrder;
 import com.thewinterframework.plugin.WinterPlugin;
 import com.thewinterframework.plugin.WinterDiagnostics;
+import com.thewinterframework.plugin.module.Stage;
 import com.thewinterframework.service.ReloadServiceManager;
 import com.thewinterframework.wire.condition.context.ConditionContext;
 import com.thewinterframework.wire.module.AbstractProcessorModule;
@@ -33,6 +37,19 @@ import java.util.concurrent.Executors;
 /** Runtime module for every class declared with the unified {@link Component} model. */
 @SyncLoading
 public final class ComponentModule extends AbstractProcessorModule {
+
+  /** Guice creates {@link Scopes#SINGLETON} bindings with the injector, before ENABLE conditions are known. */
+  private static final Scope LAZY_SINGLETON = new Scope() {
+    @Override
+    public <T> Provider<T> scope(final Key<T> key, final Provider<T> unscoped) {
+      return Scopes.SINGLETON.scope(key, unscoped);
+    }
+
+    @Override
+    public String toString() {
+      return "ComponentModule.LAZY_SINGLETON";
+    }
+  };
 
   private final ComponentManager componentManager = new ComponentManager();
   private final Map<Class<? extends ComponentHandler>, ComponentHandler> handlers = new LinkedHashMap<>();
@@ -63,8 +80,8 @@ public final class ComponentModule extends AbstractProcessorModule {
     final var discovered = new ArrayList<ComponentDescriptor>();
     for (final var componentType : wire.getWiredClasses()) {
       final var descriptor = ComponentDescriptor.from(componentType);
-      final var context = new ConditionContext(plugin, componentType);
-      if (!evaluateConditions(componentType, com.thewinterframework.plugin.module.Stage.LOAD, context, null)) {
+      final var context = new ConditionContext(plugin, componentType, Stage.LOAD);
+      if (!evaluateConditions(componentType, Stage.LOAD, context, null)) {
         plugin.getSLF4JLogger().debug("Skipped LOAD (condition failed) for {}", componentType.getSimpleName());
         continue;
       }
@@ -97,7 +114,8 @@ public final class ComponentModule extends AbstractProcessorModule {
     binder.bind(ReloadServiceManager.class).in(Scopes.SINGLETON);
 
     for (final var component : components) {
-      binder.bind((Class) component.type()).in(Scopes.SINGLETON);
+      final var conditional = hasCondition(component.type(), Stage.ENABLE);
+      binder.bind((Class) component.type()).in(conditional ? LAZY_SINGLETON : Scopes.SINGLETON);
     }
 
     componentManager.configureDecorators(binder);
@@ -110,8 +128,8 @@ public final class ComponentModule extends AbstractProcessorModule {
     componentManager.injectDecorators(plugin);
     final var enabled = new ArrayList<ComponentDescriptor>();
     for (final var component : components) {
-      final var context = new ConditionContext(plugin, component.type());
-      if (evaluateConditions(component.type(), com.thewinterframework.plugin.module.Stage.ENABLE, context, plugin.getInjector())
+      final var context = new ConditionContext(plugin, component.type(), Stage.ENABLE);
+      if (evaluateConditions(component.type(), Stage.ENABLE, context, plugin.getInjector())
           && componentManager.admits(new ComponentContext(plugin, component),
           selectedInterceptors(component), ComponentPhase.ENABLE)) {
         enabled.add(component);
@@ -123,7 +141,7 @@ public final class ComponentModule extends AbstractProcessorModule {
     enabledComponents = List.copyOf(enabled);
     runPhase(plugin, ComponentPhase.INJECTION, enabledComponents);
     runPhase(plugin, ComponentPhase.ENABLE, enabledComponents);
-    componentManager.enableDecorators(plugin);
+    componentManager.enableDecorators(plugin, enabledComponents);
     WinterDiagnostics.log(plugin, "Enabled {} components", enabled.size());
     return true;
   }
@@ -233,7 +251,8 @@ public final class ComponentModule extends AbstractProcessorModule {
     final var completion = new LinkedHashMap<Class<?>, CompletableFuture<Void>>();
     for (final var component : ordered) {
       final Runnable lifecycle = () -> executeComponent(plugin, phase, component);
-      if (component.async()) {
+      // Constructors stay on the lifecycle thread: one may create a dependency that is not safe elsewhere.
+      if (component.async() && phase != ComponentPhase.INJECTION) {
         final var dependencies = componentDependencies(component, ordered).stream()
             .map(completion::get)
             .filter(java.util.Objects::nonNull)

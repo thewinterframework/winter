@@ -10,9 +10,12 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.lang.reflect.AnnotatedElement;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 
 /**
@@ -34,37 +37,45 @@ public class Reflections {
   @SuppressWarnings("unchecked")
   public static <T extends Annotation> List<AnnotatedMethodHandle<T>> findMethodsWith(final Class<?> clazz, final Class<T> annotation) throws IllegalAccessException, NoSuchMethodException {
     final var list = new ArrayList<AnnotatedMethodHandle<T>>();
-
-    for (final var method : clazz.getDeclaredMethods()) {
+    for (final var method : findMethods(clazz)) {
       for (final var methodAnnotation : method.getDeclaredAnnotations()) {
         final var annotationType = methodAnnotation.annotationType();
-
+        final T match;
         if (annotationType.equals(annotation)) {
-          list.add(new AnnotatedMethodHandle<>(
-              method,
-              MethodHandles.privateLookupIn(clazz, MethodHandles.lookup())
-                  .findVirtual(clazz, method.getName(),
-                      MethodType.methodType(method.getReturnType(), method.getParameterTypes())),
-              (T) annotationType.cast(methodAnnotation),
-              findMethodParameters(method)
-          ));
+          match = (T) methodAnnotation;
+        } else {
+          match = annotationType.getAnnotation(annotation);
+        }
+        if (match == null) {
           continue;
         }
-
-        if (annotationType.isAnnotationPresent(annotation)) {
-          list.add(new AnnotatedMethodHandle<>(
-              method,
-              MethodHandles.privateLookupIn(clazz, MethodHandles.lookup())
-                  .findVirtual(clazz, method.getName(),
-                      MethodType.methodType(method.getReturnType(), method.getParameterTypes())),
-              annotationType.getAnnotation(annotation),
-              findMethodParameters(method)
-          ));
-        }
+        final var owner = method.getDeclaringClass();
+        final var handle = MethodHandles.privateLookupIn(owner, MethodHandles.lookup())
+            .findVirtual(owner, method.getName(),
+                MethodType.methodType(method.getReturnType(), method.getParameterTypes()));
+        list.add(new AnnotatedMethodHandle<>(method, handle, match, findMethodParameters(method)));
       }
     }
 
     return list;
+  }
+
+  /** Lists the methods of a class and its superclasses, without overridden methods or compiler-made bridges. */
+  private static List<Method> findMethods(final Class<?> clazz) {
+    final var methods = new ArrayList<Method>();
+    final var overridable = new HashSet<String>();
+    for (Class<?> type = clazz; type != null && type != Object.class; type = type.getSuperclass()) {
+      for (final var method : type.getDeclaredMethods()) {
+        if (method.isSynthetic()) {
+          continue;
+        }
+        final var signature = method.getName() + Arrays.toString(method.getParameterTypes());
+        if (Modifier.isPrivate(method.getModifiers()) || overridable.add(signature)) {
+          methods.add(method);
+        }
+      }
+    }
+    return methods;
   }
 
   /**

@@ -35,5 +35,16 @@ public interface <PLUGIN>API {
       Preconditions.checkArgument(instance == null, "<PLUGIN>API instance has already been set");
       Provider.instance = newInstance;
     }
+
+    /**
+     * Releases the <PLUGIN>API when its plugin is disabled. Does nothing if another instance has replaced it.
+     *
+     * @param expected The instance to release
+     */
+    public static void clearInstance(final <PLUGIN>API expected) {
+      if (instance == expected) {
+        instance = null;
+      }
+    }
   }
 }

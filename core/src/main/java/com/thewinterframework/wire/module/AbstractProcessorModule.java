@@ -47,7 +47,7 @@ public abstract class AbstractProcessorModule implements ProcessorModule {
             componentClazz.getDeclaredConstructor().newInstance() :
             injector.getInstance(componentClazz);
 
-        if (conditionEvaluator.getStage() == targetStage) {
+        if (conditionEvaluator.appliesTo(targetStage)) {
           if (!conditionEvaluator.matches(context, annotation)) {
             return false;
           }
@@ -55,6 +55,24 @@ public abstract class AbstractProcessorModule implements ProcessorModule {
       }
     }
     return true;
+  }
+
+  /** Checks whether a component has a condition that is evaluated at a stage. */
+  protected static boolean hasCondition(final Class<?> componentClass, final Stage stage) {
+    for (final var annotation : componentClass.getAnnotations()) {
+      final var conditional = annotation.annotationType().getAnnotation(Requires.class);
+      if (conditional == null) {
+        continue;
+      }
+      try {
+        if (conditional.value().getDeclaredConstructor().newInstance().appliesTo(stage)) {
+          return true;
+        }
+      } catch (final ReflectiveOperationException exception) {
+        throw new IllegalStateException("Cannot create condition " + conditional.value().getName(), exception);
+      }
+    }
+    return false;
   }
 
   protected void registerComponent(final WinterPlugin plugin, final Class<?> componentClass) throws Exception {
@@ -72,7 +90,7 @@ public abstract class AbstractProcessorModule implements ProcessorModule {
     initWire(plugin);
 
     for (final var componentClass : wire.getWiredClasses()) {
-      final var loadContext = new ConditionContext(plugin, componentClass);
+      final var loadContext = new ConditionContext(plugin, componentClass, Stage.LOAD);
 
       if (evaluateConditions(componentClass, Stage.LOAD, loadContext, null)) {
         registerComponent(plugin, componentClass);
@@ -92,7 +110,7 @@ public abstract class AbstractProcessorModule implements ProcessorModule {
     var enabledCount = 0;
 
     for (final var componentClass : activeComponents) {
-      final var enableContext = new ConditionContext(plugin, componentClass);
+      final var enableContext = new ConditionContext(plugin, componentClass, Stage.ENABLE);
 
       if (evaluateConditions(componentClass, Stage.ENABLE, enableContext, plugin.getInjector())) {
         enableComponent(plugin, componentClass);

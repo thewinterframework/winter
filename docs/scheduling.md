@@ -38,7 +38,7 @@ public final class MaintenanceTasks {
 }
 ```
 
-`@RepeatingTask` defaults to zero delay, `MILLIS`, and synchronous execution. Set `async = "true"` only for work safe off the main thread. `@ScheduledAt` is repeatable; its handler checks once per second in the plugin's `getZoneId()`. If any schedule on one method is asynchronous, that method's time check runs asynchronously. Scheduled method failures are logged. Component source scanning for Bukkit/Paper references controls lifecycle loading, not the scheduler's explicit `async` option.
+`@RepeatingTask` defaults to zero delay, `MILLIS`, and synchronous execution. Set `async = "true"` only for work safe off the main thread. `@ScheduledAt` is repeatable; its handler checks about once per second in the plugin's `getZoneId()`, and a late check still runs the task once. If any schedule on one method is asynchronous, that method's time check runs asynchronously. Scheduled method failures are logged. Component source scanning for Bukkit/Paper references controls lifecycle loading, not the scheduler's explicit `async` option.
 
 ## Time units
 
