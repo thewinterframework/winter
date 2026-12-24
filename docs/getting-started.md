@@ -30,9 +30,9 @@ tasks.processResources {
 
 The dependency must also be available to the server at runtime, either through your plugin packaging or the server's plugin dependency setup. `annotationProcessor` is required: Winter creates the discovery classes that startup loads.
 
-### Use an unpublished version
+### Use a local checkout
 
-Winter `4.0.0` is not on Maven Central yet. Clone its `4.0.0` branch next to your project and let Gradle replace the dependency with your checkout:
+To try a change to Winter before it is released, clone the repository next to your project and let Gradle replace the dependency with your checkout:
 
 ```text
 ./gradlew build --include-build ../winter

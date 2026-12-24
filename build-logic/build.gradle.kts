@@ -4,5 +4,5 @@ plugins {
 
 dependencies {
     implementation(libs.spotless.gradle.plugin)
-    implementation(libs.deployer.gradle.plugin)
+    implementation(libs.maven.publish.gradle.plugin)
 }

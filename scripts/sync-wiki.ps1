@@ -46,7 +46,7 @@ $wikiHome = $index.Substring($index.IndexOf('## Start here'))
 Write-Page 'Home.md' (Convert-Links @"
 # Winter $major Wiki
 
-These pages mirror the versioned guides in the $version branch's docs directory. For Winter 3, the latest release, read the [3.0.0 guides](https://github.com/thewinterframework/winter/tree/3.0.0/docs).
+These pages mirror the versioned guides in the docs directory of Winter $version. For Winter 3, read the [3.0.0 guides](https://github.com/thewinterframework/winter/tree/3.0.0/docs).
 
 $wikiHome
 "@.Replace("`r`n", "`n"))

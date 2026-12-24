@@ -1,6 +1,6 @@
 # Winter 4 documentation
 
-These guides describe the `4.0.0` branch. Winter 4 is in development and not on Maven Central yet; the latest release is `3.0.0`, with its own guides in the [`3.0.0` branch](https://github.com/thewinterframework/winter/tree/3.0.0/docs).
+These guides describe Winter `4.0.0`. Winter 3 has its own guides in the [`3.0.0` branch](https://github.com/thewinterframework/winter/tree/3.0.0/docs).
 
 The [GitHub wiki](https://github.com/thewinterframework/winter/wiki) mirrors them for browsing; the Markdown files in this directory are the versioned source.
 

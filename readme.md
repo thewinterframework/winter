@@ -2,7 +2,7 @@
 
 Winter provides compile-time discovery, Guice injection, and a managed lifecycle for Java 21 Paper and Velocity plugins. Its component model supports library and multi-module projects.
 
-> Winter 4 is in development and not on Maven Central yet; the latest release is `3.0.0`, documented in the [`3.0.0` branch](https://github.com/thewinterframework/winter/tree/3.0.0/docs). To try this branch, see [Use an unpublished version](docs/getting-started.md#use-an-unpublished-version). To upgrade, see [Migration](docs/migration.md).
+> Winter `4.0.0` is on Maven Central. To upgrade from Winter 3, see [Migration](docs/migration.md); its guides stay in the [`3.0.0` branch](https://github.com/thewinterframework/winter/tree/3.0.0/docs).
 
 Read the [complete documentation](docs/README.md) for setup, configuration, components, lifecycle, Guice, exported APIs, scheduling, Paper integration, extension points, migration, and troubleshooting. The same guides are available in the [project wiki](https://github.com/thewinterframework/winter/wiki).
 

@@ -2,8 +2,6 @@
 
 ## From Winter 3 to Winter 4
 
-Winter 4 is in development on the `4.0.0` branch.
-
 1. **Shared services:** `@Expose` contracts are now bound in consumers automatically. When you rebuild an API module with Winter 4, delete the hand-written `@External` module that forwards `<Name>API.Provider.getInstance()`; keeping it causes a Guice duplicate binding. Rebuild its consumers with Winter 4 in the same release. An API still built with Winter 3 has no new index, so its hand-written module keeps working.
 2. **API not ready:** `<Name>API.Provider.getInstance()` now throws `IllegalStateException`, as documented, instead of `NullPointerException`.
 3. **Expressions fail loudly:** a misspelled property or method used to become `null`, which made `@RequiresExpr` skip the component silently. It now throws `IllegalArgumentException`. Missing map and YAML keys are still `null`; use `?.` to read through them.
