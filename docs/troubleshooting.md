@@ -11,6 +11,7 @@ Start by identifying the phase: Java compilation, generated metadata discovery, 
 | `... API is not available` | The provider is installed but not enabled yet, or failed to enable; check the dependency declaration and its log. |
 | An `@External` contract cannot be injected | Its implementation has `@External`, implements the `@Expose` interface, and is visible at runtime; inspect the index for `binding:<interface>=<implementation>`. |
 | Generated API or `ExposeAPIModule` missing | API module uses `winter.project.type=API` with package/name, or the single module uses `winter.expose.bypass-api=true`; the consumer boot class package/name match the generated API. |
+| `Several components implement ...` | Add `@Primary` to the default implementation, or inject `Set<T>` to receive all of them. |
 | Guice duplicate binding | Remove one of the overlapping `@Primary`, external, provider, or manual module bindings for the same key. |
 | Accessing the injector fails in LOAD | Move that work to module/component ENABLE or use a LOAD-safe metadata/condition check. |
 | Paper thread error | Add `@SyncLoading` to lifecycle work that reaches Bukkit/Paper indirectly, or schedule the specific operation through `PluginScheduler`. |

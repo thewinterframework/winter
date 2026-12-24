@@ -1,10 +1,10 @@
 package com.thewinterframework.paper;
 
-import com.google.inject.Guice;
 import com.google.inject.Inject;
 import com.google.inject.Injector;
 import com.google.inject.Module;
 import com.google.inject.Stage;
+import com.thewinterframework.component.ComponentInjector;
 import com.thewinterframework.expression.ExpressionResolver;
 import com.thewinterframework.expression.JexlExpressionResolver;
 import com.thewinterframework.paper.platform.PaperPlatform;
@@ -88,7 +88,7 @@ public abstract class PaperWinterPlugin extends JavaPlugin implements WinterPlug
     }
 
     protected @NotNull Injector createInjector() {
-        return Guice.createInjector(getGuiceStage(), getGuiceModules());
+        return ComponentInjector.create(this, getGuiceStage(), getGuiceModules());
     }
 
     @Override

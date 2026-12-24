@@ -35,6 +35,7 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /** Runtime module for every class declared with the unified {@link Component} model. */
 @SyncLoading
@@ -62,6 +63,7 @@ public final class ComponentModule extends AbstractProcessorModule {
     private @NotNull List<ComponentDescriptor> components = List.of();
     private @NotNull List<ComponentDescriptor> enabledComponents = List.of();
     private @NotNull ComponentDependencies dependencies = ComponentDependencies.NONE;
+    private boolean enabledKnown;
 
     public ComponentModule() {
         super(Component.class);
@@ -75,6 +77,18 @@ public final class ComponentModule extends AbstractProcessorModule {
             executor.close();
             throw failure;
         }
+    }
+
+    /** Returns the accepted components, in component order. */
+    @NotNull
+    List<@NotNull ComponentDescriptor> components() {
+        return components;
+    }
+
+    /** Returns whether a component is enabled, or {@code null} before ENABLE decides it. */
+    @Nullable
+    Boolean isEnabled(final @NotNull ComponentDescriptor component) {
+        return enabledKnown ? enabledComponents.contains(component) : null;
     }
 
     private boolean loadComponents(final @NotNull WinterPlugin plugin) throws Exception {
@@ -149,6 +163,7 @@ public final class ComponentModule extends AbstractProcessorModule {
         // Resolved from every component: a skipped one may still connect two enabled ones.
         dependencies = ComponentDependencies.resolve(plugin.getInjector(), components);
         enabledComponents = dependencies.order(enabled);
+        enabledKnown = true;
         runPhase(plugin, ComponentPhase.INJECTION, enabledComponents);
         runPhase(plugin, ComponentPhase.ENABLE, enabledComponents);
         componentManager.enableDecorators(plugin, enabledComponents, dependencies);

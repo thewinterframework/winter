@@ -18,11 +18,28 @@ public final class MessageStore {
 }
 ```
 
-`@Component` on a class binds its concrete type. An interface needs an additional binding. Options include a `PluginModule.configure` method, `@Primary` on an implementation, a Guice provider, or an exposed external contract.
+`@Component` on a class binds its concrete type and, when it is the only component that implements an interface, that interface too.
 
 ## Bind an interface
 
-`@Primary` on a component links an interface to its implementation. By default it chooses the first directly implemented interface; specify the intended interface when there is more than one:
+An interface with one implementation needs nothing else:
+
+```java
+@Component
+public final class SqlProfileRepository implements ProfileRepository {
+}
+
+@Component
+public final class ProfileService {
+    @Inject
+    public ProfileService(final ProfileRepository repository) {
+    }
+}
+```
+
+This includes inherited interfaces and generic ones, so `Store<String>` and `Store<Integer>` are different contracts. Interfaces from `java`, `javax`, `jakarta`, and Guice packages are ignored, and abstract classes still need a binding.
+
+When several components implement the interface, only the enabled ones count, so two components with opposite conditions work. If more than one remains, injecting the interface fails and the message lists them. Mark the default with `@Primary`. By default it chooses the first directly implemented interface; specify the intended interface when there is more than one:
 
 ```java
 @Component
@@ -30,6 +47,26 @@ public final class MessageStore {
 public final class SqlProfileRepository implements ProfileRepository {
 }
 ```
+
+A binding from `@Primary`, a provider, a module, or an external contract always wins over the automatic one.
+
+## Inject every implementation
+
+Inject `Set<T>` to receive every enabled component that implements the interface `T`, in component order. The set cannot be modified, and it is empty when there is none:
+
+```java
+@Component
+public final class Checkout {
+    private final Set<PaymentMethod> methods;
+
+    @Inject
+    public Checkout(final Set<PaymentMethod> methods) {
+        this.methods = methods;
+    }
+}
+```
+
+The set creates its components, so they start before the class that receives it. If a module already binds that `Set<T>`, for example with `Multibinder`, Winter keeps the module's set.
 
 For custom setup, implement `PluginModule.configure(Binder)` or override `PaperWinterPlugin.configure(Binder)`. Avoid declaring the same interface binding through multiple routes; Guice rejects duplicate explicit bindings. Two `@Primary` components for one interface stop the plugin from loading, with both classes in the message.
 

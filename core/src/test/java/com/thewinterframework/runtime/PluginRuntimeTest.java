@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.google.inject.CreationException;
 import com.thewinterframework.processor.WinterProcessor;
 import com.thewinterframework.service.ReloadServiceManager;
 import com.thewinterframework.service.processor.ExposeAnnotationProcessorAPI;
@@ -222,6 +223,142 @@ class PluginRuntimeTest {
         """));
 
         assertTrue(failure.getMessage().contains("@OnEnable has no effect in a PluginModule"), failure.getMessage());
+    }
+
+    @Test
+    void anInterfaceWithOneImplementationNeedsNoBinding() throws Exception {
+        final var plugin = plugin("""
+        public interface Store<T> { }
+        """, """
+        public abstract class Base<T> implements Store<T> { }
+        """, """
+        @Component public class Names extends Base<String> { }
+        """, """
+        @Component public class Ages extends Base<Integer> { }
+        """, """
+        @Component public class User { @Inject public User(Store<String> names, Store<Integer> ages) { EVENTS.add(names.getClass().getSimpleName() + ages.getClass().getSimpleName()); } }
+        """);
+
+        assertTrue(plugin.load() && plugin.enable() && plugin.disable());
+        assertEquals(List.of("NamesAges"), events());
+    }
+
+    @Test
+    void declaredBindingsWinOverAutomaticOnes() throws Exception {
+        final var plugin = plugin("""
+        public interface Store { }
+        """, """
+        @Component public class Automatic implements Store { }
+        """, """
+        public class Declared implements Store { }
+        """, """
+        @com.thewinterframework.module.annotation.ModuleComponent public class Bindings extends AbstractModule implements com.thewinterframework.plugin.module.PluginModule {
+          @Provides Store store() { return new Declared(); }
+        }
+        """, """
+        @Component public class User { @Inject public User(Store store) { EVENTS.add(store.getClass().getSimpleName()); } }
+        """);
+
+        assertTrue(plugin.load() && plugin.enable() && plugin.disable());
+        assertEquals(List.of("Declared"), events());
+    }
+
+    @Test
+    void primaryChoosesAmongSeveralImplementations() throws Exception {
+        final var plugin = plugin("""
+        public interface Store { }
+        """, """
+        @Component public class First implements Store { }
+        """, """
+        @Component @Primary public class Second implements Store { }
+        """, """
+        @Component public class User { @Inject public User(Store store, java.util.Set<Store> all) { EVENTS.add(store.getClass().getSimpleName() + all.size()); } }
+        """);
+
+        assertTrue(plugin.load() && plugin.enable() && plugin.disable());
+        assertEquals(List.of("Second2"), events());
+    }
+
+    @Test
+    void anAmbiguousInterfaceFailsOnlyWhenItIsInjected() throws Exception {
+        final var plugin = plugin("""
+        public interface Store { }
+        """, """
+        @Component public class First implements Store { }
+        """, """
+        @Component public class Second implements Store { }
+        """);
+
+        assertTrue(plugin.load() && plugin.enable() && plugin.disable());
+
+        final var ambiguous = plugin(
+                "public interface Store { }",
+                "@Component public class First implements Store { }",
+                "@Component public class Second implements Store { }",
+                "@Component public class User { @Inject public User(Store store) { } }");
+        assertTrue(ambiguous.load());
+        final var failure = assertThrows(CreationException.class, ambiguous::enable);
+        assertTrue(
+                failure.getMessage().contains("test.First, test.Second. Annotate one with @Primary"),
+                failure.getMessage());
+    }
+
+    @Test
+    void aSetHasEveryEnabledImplementationInOrder() throws Exception {
+        final var plugin = plugin("""
+        public interface Step { }
+        """, """
+        @Component public class A implements Step { @OnEnable public void open() { EVENTS.add("A open"); } }
+        """, """
+        @Component @ComponentPriority(-1) public class B implements Step { }
+        """, """
+        @Component @RequiresExpr("false") public class Off implements Step { }
+        """, """
+        @Component @RequiresPlugin("Missing") public class Hook implements Step { }
+        """, """
+        @Component public class AFlow {
+          private final java.util.Set<Step> steps;
+          @Inject public AFlow(java.util.Set<Step> steps) { this.steps = steps; }
+          @OnEnable public void open() { steps.forEach(step -> EVENTS.add(step.getClass().getSimpleName())); }
+        }
+        """);
+
+        assertTrue(plugin.load() && plugin.enable() && plugin.disable());
+        assertEquals(List.of("A open", "B", "A"), events());
+    }
+
+    @Test
+    void aSetWithoutImplementationsIsEmpty() throws Exception {
+        final var plugin = plugin("""
+        public interface Hook { }
+        """, """
+        @Component @RequiresPlugin("Missing") public class VaultHook implements Hook { }
+        """, """
+        public class Hooks { @Inject public Hooks(java.util.Set<Hook> hooks) { EVENTS.add("hooks " + hooks.size()); } }
+        """, """
+        @Component public class User { @Inject public User(Hooks hooks) { } }
+        """);
+
+        assertTrue(plugin.load() && plugin.enable() && plugin.disable());
+        assertEquals(List.of("hooks 0"), events());
+    }
+
+    @Test
+    void theImplementationWhosePluginIsRunningIsChosen() throws Exception {
+        final var plugin = plugin("""
+        public interface Economy { }
+        """, """
+        @Component @RequiresPlugin("Vault") public class VaultEconomy implements Economy { }
+        """, """
+        @Component @RequiresExpr("false") public class OtherEconomy implements Economy { }
+        """, """
+        @Component public class User { @Inject public User(Economy economy) { EVENTS.add(economy.getClass().getSimpleName()); } }
+        """);
+
+        plugin.installedPlugins.add("Vault");
+        plugin.enabledPlugins.add("Vault");
+        assertTrue(plugin.load() && plugin.enable() && plugin.disable());
+        assertEquals(List.of("VaultEconomy"), events());
     }
 
     @Test

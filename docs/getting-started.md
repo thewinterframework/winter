@@ -74,7 +74,7 @@ public final class ProfileService {
 }
 ```
 
-Winter discovers the class at compile time and binds it as a Guice singleton. An interface such as `ProfileRepository` needs a binding from an [exposed service or external component](expose-and-multi-module.md), a [provider or `@Primary` implementation](dependency-injection.md), or your own Guice module.
+Winter discovers the class at compile time and binds it as a Guice singleton. An interface such as `ProfileRepository` is [bound automatically](dependency-injection.md) when one component implements it. Otherwise it needs a binding from an [exposed service or external component](expose-and-multi-module.md), a provider, or your own Guice module.
 
 Components run independently on virtual threads by default. Add `@SyncLoading` when the component touches Paper/Bukkit state, including through another service; see [Components](components.md).
 

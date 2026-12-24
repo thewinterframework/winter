@@ -1,9 +1,9 @@
 package com.thewinterframework.velocity;
 
-import com.google.inject.Guice;
 import com.google.inject.Injector;
 import com.google.inject.Module;
 import com.google.inject.Stage;
+import com.thewinterframework.component.ComponentInjector;
 import com.thewinterframework.expression.ExpressionResolver;
 import com.thewinterframework.expression.JexlExpressionResolver;
 import com.thewinterframework.plugin.DataFolder;
@@ -142,7 +142,7 @@ public abstract class VelocityWinterPlugin implements WinterPlugin {
      * @return the new injector
      */
     protected @NotNull Injector createInjector() {
-        return Guice.createInjector(getGuiceStage(), getGuiceModules());
+        return ComponentInjector.create(this, getGuiceStage(), getGuiceModules());
     }
 
     /**
