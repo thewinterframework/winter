@@ -57,8 +57,9 @@ A stereotype is a `@Component` whose name says what the class is for. Use the mo
 | `@ListenerComponent` | A Bukkit `Listener` (Paper) | Always loads synchronously. |
 | `@ProviderComponent` | A class that directly implements Guice `Provider<T>` | Always uses the provider handler. See [Dependency injection](dependency-injection.md). |
 | `@ModuleComponent` | A `PluginModule` | Nothing; it only names the role. |
+| `@CommandComponent` | Commands and their extensions ([command addon](https://github.com/thewinterframework/command/tree/5.0.0)) | Always loads synchronously. Its commands are registered once all components are enabled. |
 
-The role comes from the type that the class implements, so plain `@Component` on a `Listener`, `Provider<T>`, or `PluginModule` works too. `@CommandComponent`, from the [command addon](https://github.com/thewinterframework/command/tree/5.0.0), marks commands and is handled by that addon.
+The role comes from the type that the class implements, so plain `@Component` on a `Listener`, `Provider<T>`, or `PluginModule` works too. Commands are the exception: only `@CommandComponent` classes are registered.
 
 An `@External` class is published to other plugins. An interface annotated `@Expose` that it implements becomes an automatic Guice link. See [Exposed APIs and multi-module builds](expose-and-multi-module.md).
 

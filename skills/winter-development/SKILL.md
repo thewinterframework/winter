@@ -31,7 +31,7 @@ Build against the target project's resolved Winter version. The rules below desc
 ## Use the official addons
 
 - Typed YAML and messages: `configuration` 4.0.0. A reload with one invalid file changes nothing and reports the file. See its [README](https://github.com/thewinterframework/configuration/blob/4.0.0/README.md).
-- Commands: `command-paper` or `command-velocity` 5.0.0. Commands are registered after components are enabled. See its [README](https://github.com/thewinterframework/command/blob/5.0.0/README.md).
+- Commands: `command-paper` or `command-velocity` 5.0.0. `@CommandComponent` is a component stereotype, so lifecycle methods, tasks, conditions, and ordering work in command classes. Commands are registered after components are enabled. See its [README](https://github.com/thewinterframework/command/blob/5.0.0/README.md).
 
 ## Verify the integration
 
