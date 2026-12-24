@@ -78,16 +78,15 @@ public final class ComponentMetadataProcessor {
 
         final var allComponents = new LinkedHashSet<>(localComponents);
         allComponents.addAll(externalComponents);
-        if (!allComponents.isEmpty()) {
-            context.wireModule(ComponentModule.class);
-            final var classes =
-                    allComponents.stream().sorted().map(name -> name + ".class").toList();
-            WinterProcessor.writeClassWire(
-                    context,
-                    com.thewinterframework.processor.clazz.ClassWireProcessor.wiredClassName(Component.class),
-                    context.getWinterModulePackageString(),
-                    classes);
-        }
+        // Always generated: addon modules depend on ComponentModule even when the plugin declares no component.
+        context.wireModule(ComponentModule.class);
+        final var classes =
+                allComponents.stream().sorted().map(name -> name + ".class").toList();
+        WinterProcessor.writeClassWire(
+                context,
+                com.thewinterframework.processor.clazz.ClassWireProcessor.wiredClassName(Component.class),
+                context.getWinterModulePackageString(),
+                classes);
 
         final var modules = new LinkedHashSet<>(localModules);
         modules.addAll(externalModules);

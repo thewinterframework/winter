@@ -112,6 +112,21 @@ class PluginRuntimeTest {
     }
 
     @Test
+    void aModuleCanDependOnComponentsInAPluginWithoutAny() throws Exception {
+        final var plugin = plugin("""
+        @com.thewinterframework.module.annotation.ModuleComponent
+        public class Addon implements com.thewinterframework.plugin.module.PluginModule {
+          @Override public java.util.List<Class<? extends com.thewinterframework.plugin.module.PluginModule>> depends(
+              com.thewinterframework.plugin.WinterPlugin plugin) {
+            return java.util.List.of(com.thewinterframework.component.ComponentModule.class);
+          }
+        }
+        """);
+
+        assertTrue(plugin.load() && plugin.enable() && plugin.disable());
+    }
+
+    @Test
     void requiredPluginOnlyHasToBeEnabledWhenThisPluginEnables() throws Exception {
         final var plugin = plugin("@Component @RequiresPlugin(\"Vault\") public class Traced " + TRACED_BODY);
         plugin.installedPlugins.add("Vault");
