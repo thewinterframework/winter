@@ -9,6 +9,7 @@ import com.thewinterframework.component.decorator.ComponentDecoratorHandler;
 import com.thewinterframework.component.interceptor.ComponentInterceptor;
 import com.thewinterframework.component.meta.ComponentDescriptor;
 import com.thewinterframework.plugin.WinterPlugin;
+import com.thewinterframework.service.decorator.lifecycle.OnReloadDecoratorHandler;
 import com.thewinterframework.utils.reflect.Reflections;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -30,6 +31,11 @@ public class ComponentManager {
 
   private final Map<Class<? extends ComponentDecoratorHandler<?>>, ComponentDecoratorHandler<?>> decorators = new LinkedHashMap<>();
   private final Map<Class<?>, ComponentDescriptor> components = new LinkedHashMap<>();
+
+  public ComponentManager() {
+    // Always present: ReloadServiceManager accepts callbacks even when no component declares @OnReload.
+    decorators.put(OnReloadDecoratorHandler.class, new OnReloadDecoratorHandler());
+  }
 
   /**
    * Runs admission policies and registers the component only when every policy accepts it.

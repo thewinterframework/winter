@@ -35,7 +35,7 @@ LOAD conditions are constructed reflectively because Guice does not yet exist. E
 
 ## Built-in lifecycle decorators
 
-`@OnEnable` and `@OnDisable` mark component methods for plugin enable and disable callbacks. `@OnReload` adds a method to `ReloadServiceManager.reload()`; code can also add a `Runnable` through `addOnReload`. These methods follow component order (`@LoadAfter`, `@LoadBefore`, `@ComponentPriority`), and `@OnDisable` runs in reverse. The `after`/`before` arrays add constraints for a single method; constraints that contradict each other fail as a cycle. Methods inherited from a superclass also run, unless the component overrides them without the annotation.
+`@OnEnable` and `@OnDisable` mark component methods for plugin enable and disable callbacks. `@OnReload` adds a method to `ReloadServiceManager.reload()`; code can also add a `Runnable` through `addOnReload`, even if no component declares `@OnReload`. A reload stops at the first failure and returns it. These methods follow component order (`@LoadAfter`, `@LoadBefore`, `@ComponentPriority`), and `@OnDisable` runs in reverse. The `after`/`before` arrays add constraints for a single method; constraints that contradict each other fail as a cycle. Methods inherited from a superclass also run, unless the component overrides them without the annotation.
 
 If an `@OnEnable` method throws, the plugin fails to enable. If an `@OnDisable` method throws, the remaining ones still run and the failure is reported at the end.
 

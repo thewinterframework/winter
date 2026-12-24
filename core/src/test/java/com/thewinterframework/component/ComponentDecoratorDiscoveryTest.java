@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -43,6 +44,16 @@ class ComponentDecoratorDiscoveryTest {
 
     assertTrue(new ReloadServiceManager(manager, plugin).reload().result());
     assertEquals(1, Reloadable.reloads);
+  }
+
+  @Test
+  void runsReloadCallbacksWhenNoComponentDeclaresOnReload() {
+    final var reloads = new ReloadServiceManager(new ComponentManager(), null);
+    final var calls = new AtomicInteger();
+    reloads.addOnReload(getClass(), calls::incrementAndGet);
+
+    assertTrue(reloads.reload().result());
+    assertEquals(1, calls.get());
   }
 
   @Component

@@ -14,7 +14,8 @@ Winter 4 is in development on the `4.0.0` branch.
 8. **Conditions are honored:** a component with a false `@RequiresExpr` is no longer constructed, enabled, or scheduled. `@RequiresPlugin` now works on Paper, so components it wrongly skipped will start running.
 9. **Inherited methods:** annotated methods of superclasses now run. Remove manual `super` calls that would run them twice.
 10. **Duplicate `@Primary`:** two components for one interface now stop the plugin from loading.
-11. **Custom platform code:** implement `PlatformPluginManager.isPluginInstalled`, `SchedulerMethod.service`, and pass a `Stage` to `ConditionContext`. `ComponentManager.enableDecorators` takes the enabled components, and `ScheduledAtMethod.ParsedScheduledAtTime` and `LifeCycleDecoratorHandler.executeInternally` are gone.
+11. **Addons:** use `configuration` 4.0.0 and `command` 5.0.0. The versions made for Winter 3 are not tested with Winter 4.
+12. **Custom platform code:** implement `PlatformPluginManager.isPluginInstalled`, `SchedulerMethod.service`, and pass a `Stage` to `ConditionContext`. `ComponentManager.enableDecorators` takes the enabled components, and `ScheduledAtMethod.ParsedScheduledAtTime` and `LifeCycleDecoratorHandler.executeInternally` are gone.
 
 ## From Winter 2 to Winter 3
 

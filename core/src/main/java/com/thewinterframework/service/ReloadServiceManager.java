@@ -6,6 +6,8 @@ import com.thewinterframework.plugin.WinterPlugin;
 import com.thewinterframework.service.decorator.lifecycle.LifeCycleDecoratorHandler.LifeCycleResult;
 import com.thewinterframework.service.decorator.lifecycle.OnReloadDecoratorHandler;
 
+import java.util.Objects;
+
 /**
  * Manages the reloading of services.
  */
@@ -27,23 +29,19 @@ public class ReloadServiceManager {
    * @param reloadService The reload service
    */
   public void addOnReload(final Class<?> service, final Runnable reloadService) {
-    final var handler = componentManager.getDecorator(OnReloadDecoratorHandler.class);
-    if (handler != null) {
-      handler.addReloadMethod(service, reloadService);
-    }
+    handler().addReloadMethod(service, reloadService);
   }
 
   /**
-   * Reloads all services.
+   * Reloads all services and stops at the first failure.
    *
-   * @return The result of the reload
+   * @return The result of the reload, with the failure if there was one
    */
   public LifeCycleResult reload() {
-    final var handler = componentManager.getDecorator(OnReloadDecoratorHandler.class);
-    if (handler == null) {
-      return new LifeCycleResult(false, null);
-    }
+    return handler().execute(plugin);
+  }
 
-    return handler.execute(plugin);
+  private OnReloadDecoratorHandler handler() {
+    return Objects.requireNonNull(componentManager.getDecorator(OnReloadDecoratorHandler.class));
   }
 }
