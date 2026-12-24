@@ -6,7 +6,6 @@ import com.google.inject.Provider;
 import com.google.inject.spi.HasDependencies;
 import com.google.inject.spi.InstanceBinding;
 import com.google.inject.spi.LinkedKeyBinding;
-import com.thewinterframework.utils.graph.DfsGraph;
 import java.util.ArrayDeque;
 import java.util.Collection;
 import java.util.Collections;
@@ -76,20 +75,11 @@ public final class ComponentDependencies {
             final @NotNull List<@NotNull ComponentDescriptor> components) {
         final var byType = new HashMap<Class<?>, ComponentDescriptor>();
         final var positions = new HashMap<Class<?>, Integer>();
-        final var graph = new DfsGraph<Class<?>>();
         for (final var component : components) {
             byType.put(component.type(), component);
             positions.put(component.type(), positions.size());
-            graph.addNode(component.type());
         }
-        for (final var component : components) {
-            component.after().stream()
-                    .filter(byType::containsKey)
-                    .forEach(dependency -> graph.addAfter(component.type(), dependency));
-            component.before().stream()
-                    .filter(byType::containsKey)
-                    .forEach(dependent -> graph.addBefore(component.type(), dependent));
-        }
+        final var graph = ComponentOrder.graph(components);
         for (final var component : components) {
             of(component.type()).stream()
                     .filter(byType::containsKey)

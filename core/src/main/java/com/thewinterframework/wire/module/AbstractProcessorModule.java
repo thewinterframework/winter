@@ -1,15 +1,13 @@
 package com.thewinterframework.wire.module;
 
-import static java.lang.Class.forName;
-
 import com.google.inject.Injector;
 import com.thewinterframework.plugin.WinterPlugin;
+import com.thewinterframework.plugin.module.PluginModule;
 import com.thewinterframework.plugin.module.Stage;
 import com.thewinterframework.processor.clazz.ClassWireProcessor;
-import com.thewinterframework.processor.module.ProcessorModule;
 import com.thewinterframework.processor.wire.ClassListWire;
+import com.thewinterframework.processor.wire.WiredClasses;
 import com.thewinterframework.wire.condition.Conditions;
-import com.thewinterframework.wire.condition.annotation.Requires;
 import com.thewinterframework.wire.condition.context.ConditionContext;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.AnnotatedElement;
@@ -20,7 +18,11 @@ import java.util.Set;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-public abstract class AbstractProcessorModule implements ProcessorModule {
+/**
+ * Base for a module that runs its own work for every class with an annotation, listed by a {@link ClassWireProcessor}.
+ * To add behavior to components instead, implement a {@link com.thewinterframework.component.handler.ComponentHandler}.
+ */
+public abstract class AbstractProcessorModule implements PluginModule {
 
     protected final @NotNull Set<Class<?>> activeComponents = new LinkedHashSet<>();
     protected final @NotNull Set<Class<?>> enabledComponents = new LinkedHashSet<>();
@@ -36,14 +38,7 @@ public abstract class AbstractProcessorModule implements ProcessorModule {
             return;
         }
 
-        final var wiredClass = forName(
-                ClassWireProcessor.canonicalWiredClassName(plugin, moduleAnnotation),
-                true,
-                plugin.getClass().getClassLoader());
-        this.wire = wiredClass
-                .asSubclass(ClassListWire.class)
-                .getDeclaredConstructor()
-                .newInstance();
+        this.wire = WiredClasses.open(plugin, ClassWireProcessor.canonicalWiredClassName(plugin, moduleAnnotation));
     }
 
     protected boolean evaluateConditions(
@@ -53,25 +48,6 @@ public abstract class AbstractProcessorModule implements ProcessorModule {
             final @Nullable Injector injector)
             throws Exception {
         return Conditions.match(componentClass, context, injector);
-    }
-
-    /** Checks whether a component has a condition that is evaluated at a stage. */
-    protected static boolean hasCondition(final @NotNull Class<?> componentClass, final @NotNull Stage stage) {
-        for (final var annotation : componentClass.getAnnotations()) {
-            final var conditional = annotation.annotationType().getAnnotation(Requires.class);
-            if (conditional == null) {
-                continue;
-            }
-            try {
-                if (conditional.value().getDeclaredConstructor().newInstance().appliesTo(stage)) {
-                    return true;
-                }
-            } catch (final ReflectiveOperationException exception) {
-                throw new IllegalStateException(
-                        "Cannot create condition " + conditional.value().getName(), exception);
-            }
-        }
-        return false;
     }
 
     protected void registerComponent(final @NotNull WinterPlugin plugin, final @NotNull Class<?> componentClass)
@@ -88,7 +64,7 @@ public abstract class AbstractProcessorModule implements ProcessorModule {
         final var start = System.currentTimeMillis();
         initWire(plugin);
 
-        for (final var componentClass : wire.getWiredClasses()) {
+        for (final var componentClass : WiredClasses.load(wire, plugin)) {
             final var loadContext = new ConditionContext(plugin, componentClass, Stage.LOAD);
 
             if (evaluateConditions(componentClass, Stage.LOAD, loadContext, null)) {

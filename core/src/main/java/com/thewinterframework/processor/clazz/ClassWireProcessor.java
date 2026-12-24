@@ -60,7 +60,7 @@ public abstract class ClassWireProcessor implements WinterAnnotationProcessor {
             if (!filter(annotation, e, ctx)) {
                 continue;
             }
-            classes.add(e.asType().toString() + ".class");
+            classes.add(((TypeElement) e).getQualifiedName() + ".class");
         }
     }
 

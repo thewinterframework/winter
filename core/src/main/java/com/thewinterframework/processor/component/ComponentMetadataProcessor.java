@@ -16,6 +16,7 @@ import com.thewinterframework.component.decorator.ComponentDecorator;
 import com.thewinterframework.component.meta.SyncLoadingIndex;
 import com.thewinterframework.plugin.module.PluginModule;
 import com.thewinterframework.processor.WinterProcessor;
+import com.thewinterframework.processor.clazz.ClassWireProcessor;
 import com.thewinterframework.processor.context.ProcessorContext;
 import com.thewinterframework.service.annotation.expose.Expose;
 import java.io.BufferedReader;
@@ -91,11 +92,10 @@ public final class ComponentMetadataProcessor {
         allComponents.addAll(externalComponents);
         // Always generated: addon modules depend on ComponentModule even when the plugin declares no component.
         context.wireModule(ComponentModule.class);
-        final var classes =
-                allComponents.stream().sorted().map(name -> name + ".class").toList();
-        WinterProcessor.writePluginClassWire(
+        final var classes = allComponents.stream().map(name -> name + ".class").toList();
+        WinterProcessor.writeClassWire(
                 context,
-                com.thewinterframework.processor.clazz.ClassWireProcessor.wiredClassName(Component.class),
+                ClassWireProcessor.wiredClassName(Component.class),
                 context.getWinterModulePackageString(),
                 classes);
 

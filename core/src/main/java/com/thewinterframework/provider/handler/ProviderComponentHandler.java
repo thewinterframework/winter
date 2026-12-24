@@ -8,6 +8,7 @@ import com.thewinterframework.component.handler.ComponentHandler;
 import com.thewinterframework.component.meta.ComponentDescriptor;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
+import java.lang.reflect.TypeVariable;
 import java.util.Collection;
 import org.jetbrains.annotations.NotNull;
 
@@ -31,12 +32,12 @@ public final class ProviderComponentHandler implements ComponentHandler {
     }
 
     private @NotNull Type resolveProvidedType(final @NotNull Class<? extends Provider<?>> providerType) {
-        for (final var candidate : providerType.getGenericInterfaces()) {
-            if (candidate instanceof final ParameterizedType parameterized
-                    && parameterized.getRawType().equals(Provider.class)) {
-                return parameterized.getActualTypeArguments()[0];
-            }
+        final var provider =
+                TypeLiteral.get(providerType).getSupertype(Provider.class).getType();
+        if (provider instanceof final ParameterizedType parameterized
+                && !(parameterized.getActualTypeArguments()[0] instanceof TypeVariable<?>)) {
+            return parameterized.getActualTypeArguments()[0];
         }
-        throw new IllegalStateException(providerType.getName() + " must declare Provider<T> directly");
+        throw new IllegalStateException(providerType.getName() + " must declare the type that it provides");
     }
 }

@@ -6,10 +6,10 @@ import com.google.inject.Singleton;
 import com.thewinterframework.paper.yaml.FileName;
 import com.thewinterframework.paper.yaml.FileNameImpl;
 import com.thewinterframework.paper.yaml.YamlConfig;
-import com.thewinterframework.processor.module.ProcessorModule;
+import com.thewinterframework.plugin.module.PluginModule;
 import org.bukkit.plugin.java.JavaPlugin;
 
-public class <CLASS_NAME> extends AbstractModule implements ProcessorModule {
+public class <CLASS_NAME> extends AbstractModule implements PluginModule {
 
   @Override
   protected void configure() {

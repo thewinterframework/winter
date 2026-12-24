@@ -3,8 +3,8 @@ package com.thewinterframework.component;
 import com.google.inject.Binder;
 import com.thewinterframework.component.annotation.SyncLoading;
 import com.thewinterframework.plugin.WinterPlugin;
+import com.thewinterframework.plugin.module.PluginModule;
 import com.thewinterframework.processor.component.ComponentMetadataProcessor;
-import com.thewinterframework.processor.module.ProcessorModule;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -16,7 +16,7 @@ import org.jetbrains.annotations.Nullable;
 
 /** Installs Guice links exported by dependency modules and discovered at compile time. */
 @SyncLoading
-public final class ExternalBindingsModule implements ProcessorModule {
+public final class ExternalBindingsModule implements PluginModule {
 
     private @Nullable ClassLoader pluginClassLoader;
 

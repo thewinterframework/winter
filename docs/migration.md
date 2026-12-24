@@ -20,6 +20,7 @@ Winter 4 is in development on the `4.0.0` branch.
 14. **Custom platform code:** implement `PlatformPluginManager.isPluginInstalled`, `SchedulerMethod.service`, and pass a `Stage` to `ConditionContext`. `ComponentManager.enableDecorators` takes the enabled components and their dependencies, and `ScheduledAtMethod.ParsedScheduledAtTime` and `LifeCycleDecoratorHandler.executeInternally` are gone. `PluginComponentModule` and its generated `ModuleComponentListWire` are gone too; `ComponentMetadataProcessor` already registers every module.
 15. **Component annotations in modules:** `@OnEnable`, `@Primary`, `@HandledBy`, and similar annotations in a `PluginModule` never worked and are now a compile error.
 16. **Automatic interfaces:** the only component that implements an interface is bound to it, so most `@Primary` annotations can go. Existing bindings win and need no change. A plugin class that overrides `createInjector()` must call `ComponentInjector.create` to keep this.
+17. **Removed types:** implement `PluginModule` instead of `ProcessorModule`. `ListenerModule`, `ProviderModule`, and `FieldProcessor` are gone; components already register listeners and providers.
 
 ## From Winter 2 to Winter 3
 

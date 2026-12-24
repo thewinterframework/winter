@@ -169,7 +169,7 @@ public class PluginModuleManager implements Iterable<Class<? extends PluginModul
             return false;
         }
         try {
-            if (!runModules(ModulePhase.LOAD, orderedModules())) {
+            if (!runModules(Stage.LOAD, orderedModules())) {
                 disableModules();
                 return false;
             }
@@ -210,7 +210,7 @@ public class PluginModuleManager implements Iterable<Class<? extends PluginModul
                 logger.debug("Skipped enabling module {} (condition failed)", moduleType.getName());
             }
         }
-        return runModules(ModulePhase.ENABLE, enabled);
+        return runModules(Stage.ENABLE, enabled);
     }
 
     /** Returns {@code null}, after logging why, when a condition cannot be evaluated. */
@@ -237,7 +237,7 @@ public class PluginModuleManager implements Iterable<Class<? extends PluginModul
             final var reverse = new ArrayList<>(orderedModules());
             Collections.reverse(reverse);
             reverse.removeIf(type -> !loadedModules.contains(type));
-            return runModules(ModulePhase.DISABLE, reverse);
+            return runModules(Stage.DISABLE, reverse);
         } finally {
             executor.close();
         }
@@ -284,10 +284,9 @@ public class PluginModuleManager implements Iterable<Class<? extends PluginModul
                 || ComponentDescriptor.from(type).async();
     }
 
-    private boolean runModules(
-            final @NotNull ModulePhase phase, final @NotNull List<Class<? extends PluginModule>> ordered) {
+    private boolean runModules(final @NotNull Stage phase, final @NotNull List<Class<? extends PluginModule>> ordered) {
         final var start = System.currentTimeMillis();
-        if (phase == ModulePhase.DISABLE) {
+        if (phase == Stage.DISABLE) {
             boolean successful = true;
             for (final var moduleType : ordered) {
                 try {
@@ -299,7 +298,7 @@ public class PluginModuleManager implements Iterable<Class<? extends PluginModul
                     successful = false;
                 }
             }
-            WinterDiagnostics.log(plugin, "{} modules in {}ms", phase.pastTense, System.currentTimeMillis() - start);
+            WinterDiagnostics.log(plugin, "Modules finished {} in {}ms", phase, System.currentTimeMillis() - start);
             return successful;
         }
         final var completion = new HashMap<Class<? extends PluginModule>, CompletableFuture<Boolean>>();
@@ -312,7 +311,7 @@ public class PluginModuleManager implements Iterable<Class<? extends PluginModul
                         .toArray(CompletableFuture[]::new);
                 final var ready = CompletableFuture.allOf(dependencies);
                 final CompletableFuture<Boolean> result;
-                if (isAsync(moduleType) && phase != ModulePhase.DISABLE) {
+                if (isAsync(moduleType)) {
                     result = ready.thenApplyAsync(
                             unused -> dependenciesSucceeded(dependencies) && invokeModuleSafely(phase, moduleType),
                             executor);
@@ -328,10 +327,10 @@ public class PluginModuleManager implements Iterable<Class<? extends PluginModul
             final var successful = CompletableFuture.allOf(completion.values().toArray(CompletableFuture[]::new))
                     .thenApply(unused -> completion.values().stream().allMatch(CompletableFuture::join))
                     .join();
-            WinterDiagnostics.log(plugin, "{} modules in {}ms", phase.pastTense, System.currentTimeMillis() - start);
+            WinterDiagnostics.log(plugin, "Modules finished {} in {}ms", phase, System.currentTimeMillis() - start);
             return successful;
         } catch (final CompletionException exception) {
-            logger.error("Failed to {} modules", phase.action, exception.getCause());
+            logger.error("Modules failed at {}", phase, exception.getCause());
             return false;
         }
     }
@@ -345,8 +344,7 @@ public class PluginModuleManager implements Iterable<Class<? extends PluginModul
         return true;
     }
 
-    private boolean invokeModule(
-            final @NotNull ModulePhase phase, final @NotNull Class<? extends PluginModule> moduleType) {
+    private boolean invokeModule(final @NotNull Stage phase, final @NotNull Class<? extends PluginModule> moduleType) {
         final var module = registeredModules.get(moduleType);
         if (module == null) {
             throw new IllegalStateException("Module not registered: " + moduleType.getName());
@@ -359,25 +357,25 @@ public class PluginModuleManager implements Iterable<Class<? extends PluginModul
                 case DISABLE -> module.onDisable(plugin);
             };
             if (successful) {
-                if (phase == ModulePhase.LOAD) {
+                if (phase == Stage.LOAD) {
                     loadedModules.add(moduleType);
                 }
-                WinterDiagnostics.log(plugin, "Module '{}' {}", moduleType.getSimpleName(), phase.pastTense);
+                WinterDiagnostics.log(plugin, "Module '{}' finished {}", moduleType.getSimpleName(), phase);
             } else {
-                logger.error("Module '{}' failed to {}", moduleType.getSimpleName(), phase.action);
+                logger.error("Module '{}' failed at {}", moduleType.getSimpleName(), phase);
             }
             return successful;
         } catch (final Exception exception) {
-            throw new CompletionException("Failed to " + phase.action + " module " + moduleType.getName(), exception);
+            throw new CompletionException("Module " + moduleType.getName() + " failed at " + phase, exception);
         }
     }
 
     private boolean invokeModuleSafely(
-            final @NotNull ModulePhase phase, final @NotNull Class<? extends PluginModule> moduleType) {
+            final @NotNull Stage phase, final @NotNull Class<? extends PluginModule> moduleType) {
         try {
             return invokeModule(phase, moduleType);
         } catch (final RuntimeException exception) {
-            logger.error("Failed to {} module {}", phase.action, moduleType.getName(), exception);
+            logger.error("Module {} failed at {}", moduleType.getName(), phase, exception);
             return false;
         }
     }
@@ -396,20 +394,6 @@ public class PluginModuleManager implements Iterable<Class<? extends PluginModul
         } catch (final Exception exception) {
             logger.error("Failed to create module {}", type.getName(), exception);
             return null;
-        }
-    }
-
-    private enum ModulePhase {
-        LOAD("load", "loaded"),
-        ENABLE("enable", "enabled"),
-        DISABLE("disable", "disabled");
-
-        private final @NotNull String action;
-        private final @NotNull String pastTense;
-
-        ModulePhase(final @NotNull String action, final @NotNull String pastTense) {
-            this.action = action;
-            this.pastTense = pastTense;
         }
     }
 }

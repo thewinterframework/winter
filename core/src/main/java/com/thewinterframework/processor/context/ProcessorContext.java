@@ -1,7 +1,7 @@
 package com.thewinterframework.processor.context;
 
+import com.thewinterframework.plugin.module.PluginModule;
 import com.thewinterframework.processor.WinterProcessor;
-import com.thewinterframework.processor.module.ProcessorModule;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -72,7 +72,7 @@ public class ProcessorContext {
         return getWinterModulePackageString() + "." + clazz.getSimpleName();
     }
 
-    public void wireModule(final @NotNull Class<? extends ProcessorModule> module) {
+    public void wireModule(final @NotNull Class<? extends PluginModule> module) {
         requiredModules.add(module.getCanonicalName());
     }
 

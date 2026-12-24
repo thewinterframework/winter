@@ -3,11 +3,11 @@ package <PACKAGE>;
 import com.google.inject.Binder;
 import com.google.inject.Scopes;
 import com.thewinterframework.plugin.WinterPlugin;
-import com.thewinterframework.processor.module.ProcessorModule;
+import com.thewinterframework.plugin.module.PluginModule;
 import com.thewinterframework.component.annotation.SyncLoading;
 
 @SyncLoading
-public class ExposeAPIModule implements ProcessorModule {
+public class ExposeAPIModule implements PluginModule {
   private <PLUGIN>API api;
 
   @Override

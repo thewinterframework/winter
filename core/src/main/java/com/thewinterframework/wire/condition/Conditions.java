@@ -40,4 +40,29 @@ public final class Conditions {
         }
         return true;
     }
+
+    /**
+     * Checks whether a component has a condition that is evaluated at a stage.
+     *
+     * @param componentClass the annotated class
+     * @param stage the stage
+     * @return whether at least one condition applies
+     */
+    public static boolean hasCondition(final @NotNull Class<?> componentClass, final @NotNull Stage stage) {
+        for (final var annotation : componentClass.getAnnotations()) {
+            final var conditional = annotation.annotationType().getAnnotation(Requires.class);
+            if (conditional == null) {
+                continue;
+            }
+            try {
+                if (conditional.value().getDeclaredConstructor().newInstance().appliesTo(stage)) {
+                    return true;
+                }
+            } catch (final ReflectiveOperationException exception) {
+                throw new IllegalStateException(
+                        "Cannot create condition " + conditional.value().getName(), exception);
+            }
+        }
+        return false;
+    }
 }

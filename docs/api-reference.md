@@ -5,7 +5,7 @@ This page maps the public entry points in Winter 4. For exact overloads and retu
 | Area | Main types | Purpose |
 | --- | --- | --- |
 | Boot | `WinterBootPlugin`, `WinterPlugin`, `PaperWinterPlugin`, `VelocityWinterPlugin` | Identify the plugin and own platform lifecycle. |
-| Modules | `PluginModule`, `PluginModuleManager`, `ProcessorModule` | Register Guice modules and run module lifecycle/dependencies. |
+| Modules | `PluginModule`, `PluginModuleManager`, `AbstractProcessorModule` | Register Guice modules and run module lifecycle/dependencies. |
 | Components | `Component`, `ComponentDescriptor`, `ComponentContext`, `ComponentManager`, `ComponentModule` | Discover, describe, bind, and run components. |
 | Stereotypes | `Service`, `ListenerComponent`, `ProviderComponent`, `ModuleComponent` | Name the role of a component. |
 | Metadata | `ComponentPriority`, `LoadAfter`, `LoadBefore`, `SyncLoading`, `External`, `HandledBy`, `InterceptedBy` | Control ordering, threads, exports, and extensions. |

@@ -16,13 +16,15 @@ import com.thewinterframework.component.meta.ComponentDescriptor;
 import com.thewinterframework.component.meta.ComponentOrder;
 import com.thewinterframework.plugin.WinterDiagnostics;
 import com.thewinterframework.plugin.WinterPlugin;
+import com.thewinterframework.plugin.module.PluginModule;
 import com.thewinterframework.plugin.module.Stage;
 import com.thewinterframework.processor.wire.WiredClasses;
 import com.thewinterframework.service.ReloadServiceManager;
+import com.thewinterframework.wire.condition.Conditions;
 import com.thewinterframework.wire.condition.context.ConditionContext;
-import com.thewinterframework.wire.module.AbstractProcessorModule;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -39,7 +41,7 @@ import org.jetbrains.annotations.Nullable;
 
 /** Runtime module for every class declared with the unified {@link Component} model. */
 @SyncLoading
-public final class ComponentModule extends AbstractProcessorModule {
+public final class ComponentModule implements PluginModule {
 
     /** Guice creates {@link Scopes#SINGLETON} bindings with the injector, before ENABLE conditions are known. */
     private static final @NotNull Scope LAZY_SINGLETON = new Scope() {
@@ -65,10 +67,6 @@ public final class ComponentModule extends AbstractProcessorModule {
     private @NotNull ComponentDependencies dependencies = ComponentDependencies.NONE;
     private boolean enabledKnown;
 
-    public ComponentModule() {
-        super(Component.class);
-    }
-
     @Override
     public boolean onLoad(final @NotNull WinterPlugin plugin) throws Exception {
         try {
@@ -92,14 +90,13 @@ public final class ComponentModule extends AbstractProcessorModule {
     }
 
     private boolean loadComponents(final @NotNull WinterPlugin plugin) throws Exception {
-        initWire(plugin);
         discoverExtensions(plugin);
 
         final var discovered = new ArrayList<ComponentDescriptor>();
-        for (final var componentType : WiredClasses.load(wire, plugin)) {
+        for (final var componentType : WiredClasses.load(plugin, Component.class)) {
             final var descriptor = ComponentDescriptor.from(componentType);
             final var context = new ConditionContext(plugin, componentType, Stage.LOAD);
-            if (!evaluateConditions(componentType, Stage.LOAD, context, null)) {
+            if (!Conditions.match(componentType, context, null)) {
                 plugin.getSLF4JLogger().debug("Skipped LOAD (condition failed) for {}", componentType.getSimpleName());
                 continue;
             }
@@ -131,7 +128,7 @@ public final class ComponentModule extends AbstractProcessorModule {
         binder.bind(ReloadServiceManager.class).in(Scopes.SINGLETON);
 
         for (final var component : components) {
-            final var conditional = hasCondition(component.type(), Stage.ENABLE);
+            final var conditional = Conditions.hasCondition(component.type(), Stage.ENABLE);
             binder.bind((Class) component.type()).in(conditional ? LAZY_SINGLETON : Scopes.SINGLETON);
         }
 
@@ -146,7 +143,7 @@ public final class ComponentModule extends AbstractProcessorModule {
         final var enabled = new ArrayList<ComponentDescriptor>();
         for (final var component : components) {
             final var context = new ConditionContext(plugin, component.type(), Stage.ENABLE);
-            if (evaluateConditions(component.type(), Stage.ENABLE, context, plugin.getInjector())
+            if (Conditions.match(component.type(), context, plugin.getInjector())
                     && componentManager.admits(
                             new ComponentContext(plugin, component),
                             selectedInterceptors(component),
@@ -181,7 +178,7 @@ public final class ComponentModule extends AbstractProcessorModule {
                 failure = exception;
             }
             final var reverse = new ArrayList<>(enabledComponents);
-            java.util.Collections.reverse(reverse);
+            Collections.reverse(reverse);
             try {
                 runPhase(plugin, ComponentPhase.DISABLE, reverse);
             } catch (final Exception exception) {

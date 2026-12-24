@@ -32,7 +32,6 @@ public class DfsGraph<T> implements Iterable<T> {
         dependencies.get(after).add(before);
     }
 
-    /** Declares that {@code before} must precede {@code after}. */
     /**
      * Adds an edge like {@link #addAfter}, unless an existing path already orders the nodes the other way.
      *
@@ -61,6 +60,7 @@ public class DfsGraph<T> implements Iterable<T> {
         return false;
     }
 
+    /** Declares that {@code before} must precede {@code after}. */
     public void addBefore(final @NotNull T before, final @NotNull T after) {
         addAfter(after, before);
     }
@@ -105,12 +105,16 @@ public class DfsGraph<T> implements Iterable<T> {
         if (order.size() != dependencies.size()) {
             final var cycle = inDegree.entrySet().stream()
                     .filter(entry -> entry.getValue() > 0)
-                    .map(entry -> String.valueOf(entry.getKey()))
+                    .map(entry -> nameOf(entry.getKey()))
                     .sorted()
                     .toList();
-            throw new IllegalStateException("Cycle detected: " + String.join(" -> ", cycle));
+            throw new IllegalStateException("Cycle detected: " + String.join(", ", cycle));
         }
         return List.copyOf(order);
+    }
+
+    private static @NotNull String nameOf(final @NotNull Object node) {
+        return node instanceof final Class<?> type ? type.getName() : String.valueOf(node);
     }
 
     public @NotNull Set<T> dependenciesOf(final @NotNull T node) {
