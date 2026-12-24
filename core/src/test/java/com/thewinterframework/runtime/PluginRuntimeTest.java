@@ -85,6 +85,33 @@ class PluginRuntimeTest {
     }
 
     @Test
+    void stereotypesBehaveLikeComponentsWithARole() throws Exception {
+        final var plugin = plugin("public class Token { }", """
+        @com.thewinterframework.provider.annotation.ProviderComponent
+        public class TokenProvider implements Provider<Token> {
+          @Override public Token get() { EVENTS.add("provider"); return new Token(); }
+        }
+        """, """
+        @com.thewinterframework.service.annotation.Service
+        public class TokenService {
+          @Inject public TokenService(Token token) { }
+          @OnEnable public void enable() { EVENTS.add("service"); }
+        }
+        """, """
+        @com.thewinterframework.module.annotation.ModuleComponent
+        public class TokenModule implements com.thewinterframework.plugin.module.PluginModule {
+          @Override public boolean onLoad(com.thewinterframework.plugin.WinterPlugin plugin) {
+            EVENTS.add("module");
+            return true;
+          }
+        }
+        """);
+
+        assertTrue(plugin.load() && plugin.enable());
+        assertEquals(List.of("module", "provider", "service"), events());
+    }
+
+    @Test
     void requiredPluginOnlyHasToBeEnabledWhenThisPluginEnables() throws Exception {
         final var plugin = plugin("@Component @RequiresPlugin(\"Vault\") public class Traced " + TRACED_BODY);
         plugin.installedPlugins.add("Vault");

@@ -9,12 +9,11 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * Indicates that a component is {@link com.google.inject.Provider}. A class annotated with this annotation will be
- * automatically registered as a provider component in the Winter Framework.
+ * A {@link Component} that creates instances of another type. The class must directly implement
+ * {@link com.google.inject.Provider}, and Winter binds the provided type to it.
  */
 @Target({ElementType.TYPE})
 @Retention(RetentionPolicy.RUNTIME)
 @Component
 @HandledBy(ProviderComponentHandler.class)
-@Deprecated(forRemoval = false)
 public @interface ProviderComponent {}

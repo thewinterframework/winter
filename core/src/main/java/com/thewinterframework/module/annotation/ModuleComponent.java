@@ -7,11 +7,10 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * Indicates that a component is a module component <br>
- * and should be injected into the module.
+ * A {@link Component} that is a {@link com.thewinterframework.plugin.module.PluginModule}. Winter discovers it, orders
+ * it with the other modules and runs its lifecycle.
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
 @Component
-@Deprecated(forRemoval = false)
 public @interface ModuleComponent {}

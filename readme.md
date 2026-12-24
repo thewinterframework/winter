@@ -87,7 +87,7 @@ public final class MainThreadComponent {
 
 The processor also marks components synchronous when their source directly references Bukkit or Paper types, or implements Bukkit's `Listener`. This scan cannot prove a transitive call is thread-safe. Mark components that reach Bukkit indirectly with `@SyncLoading`.
 
-Conditions and lifecycle decorators work on components. A Paper `Listener` annotated with `@Component` is handled by the Paper module. The old `@Service`, `@ListenerComponent`, `@ProviderComponent`, and `@ModuleComponent` annotations remain as deprecated stereotypes.
+Conditions and lifecycle decorators work on components. A Paper `Listener` annotated with `@Component` is handled by the Paper module. `@Service`, `@ListenerComponent`, `@ProviderComponent`, and `@ModuleComponent` are components with a more specific name, like the stereotypes of Spring; see [Components](docs/components.md#stereotypes).
 
 ## Shared services and external components
 

@@ -282,13 +282,13 @@ public final class ComponentMetadataProcessor {
         final var unsafe = new AtomicBoolean();
         new TreePathScanner<Void, Void>() {
             @Override
-            public @NotNull Void visitIdentifier(final @NotNull IdentifierTree tree, final @NotNull Void unused) {
+            public @Nullable Void visitIdentifier(final @NotNull IdentifierTree tree, final @Nullable Void unused) {
                 inspect();
                 return super.visitIdentifier(tree, unused);
             }
 
             @Override
-            public @NotNull Void visitMemberSelect(final @NotNull MemberSelectTree tree, final @NotNull Void unused) {
+            public @Nullable Void visitMemberSelect(final @NotNull MemberSelectTree tree, final @Nullable Void unused) {
                 inspect();
                 return super.visitMemberSelect(tree, unused);
             }

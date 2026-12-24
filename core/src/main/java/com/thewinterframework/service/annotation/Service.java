@@ -7,11 +7,10 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * Indicates that a component is a service <br>
- * and should be injected into the service.
+ * A {@link Component} that holds application logic. It behaves exactly like {@code @Component}; the name tells readers
+ * what the class is for.
  */
 @Target({ElementType.TYPE})
 @Retention(RetentionPolicy.RUNTIME)
 @Component
-@Deprecated(forRemoval = false)
 public @interface Service {}

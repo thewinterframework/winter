@@ -16,7 +16,8 @@ Winter 4 is in development on the `4.0.0` branch.
 10. **Duplicate `@Primary`:** two components for one interface now stop the plugin from loading.
 11. **Addons:** use `configuration` 4.0.0 and `command` 5.0.0. The versions made for Winter 3 are not tested with Winter 4.
 12. **Nullness:** `WinterPlugin.getInjector()` is now `@Nullable`. Java code only sees IDE warnings; Kotlin code must handle `null` to compile.
-13. **Custom platform code:** implement `PlatformPluginManager.isPluginInstalled`, `SchedulerMethod.service`, and pass a `Stage` to `ConditionContext`. `ComponentManager.enableDecorators` takes the enabled components, and `ScheduledAtMethod.ParsedScheduledAtTime` and `LifeCycleDecoratorHandler.executeInternally` are gone.
+13. **Stereotypes:** `@Service`, `@ListenerComponent`, `@ProviderComponent`, and `@ModuleComponent` are no longer deprecated. Keep them where they name the role of a class.
+14. **Custom platform code:** implement `PlatformPluginManager.isPluginInstalled`, `SchedulerMethod.service`, and pass a `Stage` to `ConditionContext`. `ComponentManager.enableDecorators` takes the enabled components, and `ScheduledAtMethod.ParsedScheduledAtTime` and `LifeCycleDecoratorHandler.executeInternally` are gone.
 
 ## From Winter 2 to Winter 3
 
@@ -38,7 +39,7 @@ Winter 3 unifies services, listeners, providers, and plugin modules under `@Comp
 | `@Component(interceptors = I.class)` | `@Component @InterceptedBy(I.class)` |
 | Compiler `-Aplugin.*` / `-Abypass.api` | Module-local `src/main/resources/winter.properties` |
 
-The old service/listener/provider/module annotations remain deprecated stereotypes for gradual migration. The unused `ServiceManager`, `ServiceModule`, and `ServiceDecorator` APIs were removed; inject `ComponentManager` and implement `ComponentDecoratorHandler` instead. `WinterAnnotationProcessor` remains a compatibility interface for compile-time extensions; new extensions should implement `WinterProcessorExtension`.
+The previous service/listener/provider/module annotations keep working, so the first four rows are optional. Winter 3 deprecated them; Winter 4 does not. The unused `ServiceManager`, `ServiceModule`, and `ServiceDecorator` APIs were removed; inject `ComponentManager` and implement `ComponentDecoratorHandler` instead. `WinterAnnotationProcessor` remains a compatibility interface for compile-time extensions; new extensions should implement `WinterProcessorExtension`.
 
 ### Behavior changes to check
 

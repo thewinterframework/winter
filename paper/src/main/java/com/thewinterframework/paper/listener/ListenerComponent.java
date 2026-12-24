@@ -9,11 +9,13 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
-/** A scope annotation for listener components. */
+/**
+ * A {@link Component} that listens to Bukkit events. The class must implement {@link org.bukkit.event.Listener}. Winter
+ * registers it when the plugin enables, unregisters it on disable, and always loads it synchronously.
+ */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
 @Component
 @HandledBy(ListenerComponentHandler.class)
 @SyncLoading
-@Deprecated(forRemoval = false)
 public @interface ListenerComponent {}

@@ -47,7 +47,7 @@ public final class TokenProvider implements Provider<Token> {
 }
 ```
 
-The current component handler expects `Provider<T>` to be declared directly on that class. The old `@ProviderComponent` annotation is a deprecated component stereotype that explicitly selects the handler.
+The current component handler expects `Provider<T>` to be declared directly on that class. The `@ProviderComponent` stereotype names the role and selects the handler explicitly.
 
 ## Injection timing
 

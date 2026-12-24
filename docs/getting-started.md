@@ -38,7 +38,7 @@ Winter `4.0.0` is not on Maven Central yet. Clone its `4.0.0` branch next to you
 ./gradlew build --include-build ../winter
 ```
 
-Add `--include-build ../configuration` or `--include-build ../command` in the same way if you use those addons. Run Gradle with JDK 21 or later.
+Add `--include-build ../configuration` or `--include-build ../command` in the same way if you use those addons. Run Gradle with a JDK that your Gradle version supports, 21 or later.
 
 ## Boot class
 

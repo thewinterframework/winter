@@ -47,12 +47,20 @@ Independent components run lifecycle phases on Java 21 virtual threads by defaul
 
 The same rule applies to plugin modules. Explicit module dependencies are resolved by `PluginModuleManager`; [Lifecycle and modules](lifecycle.md) describes the execution phases.
 
-## Special roles
+## Stereotypes
 
-- A `@Component` class implementing Bukkit `Listener` is registered by the Paper handler. The deprecated `@ListenerComponent` stereotype still works and is synchronous.
-- A `@Component` class directly implementing Guice `Provider<T>` can be used as a provider. The deprecated `@ProviderComponent` stereotype selects the provider handler explicitly. See [Dependency injection](dependency-injection.md).
-- A `@Component` class implementing `PluginModule` is discovered as a module. The deprecated `@ModuleComponent` remains available.
-- An `@External` class is published to other plugins. An interface annotated `@Expose` that it implements becomes an automatic Guice link. See [Exposed APIs and multi-module builds](expose-and-multi-module.md).
+A stereotype is a `@Component` whose name says what the class is for. Use the most specific one, and `@Component` when none fits:
+
+| Stereotype | For | Beyond `@Component` |
+| --- | --- | --- |
+| `@Service` | Application logic | Nothing; it only names the role. |
+| `@ListenerComponent` | A Bukkit `Listener` (Paper) | Always loads synchronously. |
+| `@ProviderComponent` | A class that directly implements Guice `Provider<T>` | Always uses the provider handler. See [Dependency injection](dependency-injection.md). |
+| `@ModuleComponent` | A `PluginModule` | Nothing; it only names the role. |
+
+The role comes from the type that the class implements, so plain `@Component` on a `Listener`, `Provider<T>`, or `PluginModule` works too. `@CommandComponent`, from the [command addon](https://github.com/thewinterframework/command/tree/5.0.0), marks commands and is handled by that addon.
+
+An `@External` class is published to other plugins. An interface annotated `@Expose` that it implements becomes an automatic Guice link. See [Exposed APIs and multi-module builds](expose-and-multi-module.md).
 
 ## Admission
 

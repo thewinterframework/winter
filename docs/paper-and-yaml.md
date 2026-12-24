@@ -7,7 +7,7 @@ The `paper` module provides `PaperWinterPlugin`, Paper scheduler and platform ad
 Extend `PaperWinterPlugin` and annotate the boot class with `@WinterBootPlugin`. Point `plugin.yml` at that class. Winter's final Bukkit lifecycle methods manage module startup, Guice creation, cleanup, and task cancellation. Your hooks are `onPluginLoad`, `onPluginEnable`, and `onPluginDisable`.
 
 ```java
-@Component
+@ListenerComponent
 public final class JoinListener implements Listener {
     @EventHandler
     public void onJoin(final PlayerJoinEvent event) {
@@ -16,7 +16,7 @@ public final class JoinListener implements Listener {
 }
 ```
 
-The listener handler registers accepted Bukkit `Listener` components when enabled. Bukkit listener classes are marked synchronous for lifecycle loading. The legacy `@ListenerComponent` annotation is still available as a deprecated stereotype.
+The listener handler registers accepted Bukkit `Listener` components when enabled. Bukkit listener classes are marked synchronous for lifecycle loading. `@Component` on a `Listener` does the same as `@ListenerComponent`.
 
 ## YAML files
 
