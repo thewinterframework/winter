@@ -17,7 +17,7 @@ public final class WinterDiagnostics {
 
     public static void log(
             final @NotNull WinterPlugin plugin, final @NotNull String message, final Object @NotNull ... arguments) {
-        if (DEBUG.get(plugin.getClass())) {
+        if (DEBUG.get(plugin.getBootClass())) {
             plugin.getSLF4JLogger().info(message, arguments);
         } else {
             plugin.getSLF4JLogger().debug(message, arguments);

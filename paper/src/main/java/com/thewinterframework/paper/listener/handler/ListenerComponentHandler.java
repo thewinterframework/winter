@@ -20,12 +20,16 @@ public final class ListenerComponentHandler implements ComponentHandler {
 
     @Override
     public void onEnable(final @NotNull ComponentContext context) {
-        final var listener = (Listener) context.instance();
-        Bukkit.getPluginManager().registerEvents(listener, (JavaPlugin) context.plugin());
+        // Outside a server, as in winter-test, there is nothing to register the listener with.
+        if (context.plugin() instanceof final JavaPlugin plugin) {
+            Bukkit.getPluginManager().registerEvents((Listener) context.instance(), plugin);
+        }
     }
 
     @Override
     public void onDisable(final @NotNull ComponentContext context) {
-        HandlerList.unregisterAll((Listener) context.instance());
+        if (context.plugin() instanceof JavaPlugin) {
+            HandlerList.unregisterAll((Listener) context.instance());
+        }
     }
 }

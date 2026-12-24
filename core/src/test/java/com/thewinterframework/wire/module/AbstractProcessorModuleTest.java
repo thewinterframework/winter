@@ -45,7 +45,11 @@ class AbstractProcessorModuleTest {
         return (WinterPlugin) Proxy.newProxyInstance(
                 WinterPlugin.class.getClassLoader(),
                 new Class<?>[] {WinterPlugin.class},
-                (proxy, method, arguments) -> method.getName().equals("getSLF4JLogger") ? NOPLogger.NOP_LOGGER : null);
+                (proxy, method, arguments) -> switch (method.getName()) {
+                    case "getSLF4JLogger" -> NOPLogger.NOP_LOGGER;
+                    case "getBootClass" -> WinterPlugin.class;
+                    default -> null;
+                });
     }
 
     private static final class RecordingModule extends AbstractProcessorModule {

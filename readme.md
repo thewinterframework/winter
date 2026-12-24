@@ -12,7 +12,7 @@ Velocity plugins use the `velocity` artifact and [Velocity integration guide](do
 
 | Repository | Artifacts (`com.thewinterframework:`) | Version for Winter 4 |
 | --- | --- | --- |
-| [winter](https://github.com/thewinterframework/winter) | `core`, `paper`, `velocity` | `4.0.0` |
+| [winter](https://github.com/thewinterframework/winter) | `core`, `paper`, `velocity`, and `winter-test` for unit tests | `4.0.0` |
 | [configuration](https://github.com/thewinterframework/configuration/tree/4.0.0) | `configuration`: typed YAML files and messages | `4.0.0` |
 | [command](https://github.com/thewinterframework/command/tree/5.0.0) | `command-core`, `command-paper`, `command-velocity`: Cloud commands | `5.0.0` |
 

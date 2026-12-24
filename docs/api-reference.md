@@ -9,7 +9,7 @@ This page maps the public entry points in Winter 4. For exact overloads and retu
 | Components | `Component`, `ComponentDescriptor`, `ComponentContext`, `ComponentManager`, `ComponentModule` | Discover, describe, bind, and run components. |
 | Stereotypes | `Service`, `ListenerComponent`, `ProviderComponent`, `ModuleComponent` | Name the role of a component. |
 | Metadata | `ComponentPriority`, `LoadAfter`, `LoadBefore`, `SyncLoading`, `External`, `HandledBy`, `InterceptedBy` | Control ordering, threads, exports, and extensions. |
-| Admission | `ComponentDecision`, `ComponentPhase`, `ComponentInterceptor`, `ComponentCompileInterceptor` | Admit/discard and observe component phases. |
+| Admission | `ComponentDecision`, `SkippedComponent`, `ComponentPhase`, `ComponentInterceptor`, `ComponentCompileInterceptor` | Admit/discard and observe component phases. |
 | Handlers | `ComponentHandler`, `ComponentDecorator`, `ComponentDecoratorHandler` | Add component roles and annotation-driven behavior. |
 | Plugin interception | `PluginPhase`, `PluginLifecycleInterceptor`, `PluginLifecycle` | Observe the platform plugin startup/shutdown pipeline. |
 | Processor extension | `WinterProcessorExtension`, `ProcessorContext`, `WinterAnnotationProcessor` | Add compile-time generators and wire modules. |
@@ -17,6 +17,7 @@ This page maps the public entry points in Winter 4. For exact overloads and retu
 | DI and exports | `Primary`, `Expose`, `ExternalBindingsModule`, `DataFolder`, `ReloadServiceManager` | Bind contracts, providers, exported APIs, and reload hooks. |
 | Scheduling | `PluginScheduler`, `PaperPluginScheduler`, `VelocityPluginScheduler`, `RepeatingTask`, `ScheduledAt`, `TimeUnit` | Submit tasks or annotate timed component methods. |
 | Lifecycle methods | `OnEnable`, `OnDisable`, `OnReload` | Invoke component methods at plugin lifecycle points. |
+| Testing | `WinterTest`, `TestScheduler` | Run a plugin in a unit test without a server. |
 | Paper | `ListenerComponent`, `YamlConfig`, `FileName`, `PaperPlatform` | Register listeners and bind file-backed YAML. |
 | Velocity | `VelocityPlatform` | Look up loaded proxy plugins by ID. |
 | Presentation | `ComponentUtils`, `ComponentJoiner`, `ComponentResolver`, `Tags` | Parse, join, and resolve Adventure text. |

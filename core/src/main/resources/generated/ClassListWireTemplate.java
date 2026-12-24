@@ -5,6 +5,7 @@ import com.thewinterframework.processor.wire.ClassListWire;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Predicate;
 
 public class <CLASS_NAME> implements ClassListWire {
@@ -18,5 +19,10 @@ public class <CLASS_NAME> implements ClassListWire {
     final List<Class<?>> classes = new ArrayList<>();
 <WIRED_CLASSES>
     return List.copyOf(classes);
+  }
+
+  @Override
+  public Map<String, String> getRequiredPlugins() {
+    return Map.ofEntries(<REQUIRED_PLUGINS>);
   }
 }

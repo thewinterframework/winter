@@ -37,6 +37,17 @@ Override `appliesTo(stage)` to evaluate a condition at both LOAD and ENABLE; `co
 
 LOAD conditions are constructed reflectively because Guice does not yet exist. ENABLE conditions are obtained from Guice. `Stage.DISABLE` exists in the enum, but component admission currently evaluates conditions at LOAD and ENABLE. Use module or decorator cleanup for disable behavior.
 
+## Why a component does not run
+
+Set `winter.debug=true` in `winter.properties` to log each skipped component with its reason:
+
+```text
+Skipped example.VaultHook at LOAD: @RequiresPlugin("Vault") does not match
+Skipped example.Discounts at ENABLE: @RequiresExpr("settings.discounts") does not match
+```
+
+`ComponentManager.skipped()` returns the same list, for example for a debug command. It includes components that an interceptor or a decorator discarded at runtime, but not those that a `ComponentCompileInterceptor` discarded, because they are not in the plugin. Skipped plugin modules only appear in the log.
+
 ## Built-in lifecycle decorators
 
 `@OnEnable` and `@OnDisable` mark component methods for plugin enable and disable callbacks. `@OnReload` adds a method to `ReloadServiceManager.reload()`; code can also add a `Runnable` through `addOnReload`, even if no component declares `@OnReload`. A reload stops at the first failure and returns it, so check `reload().result()` before you tell the user that it worked. These methods follow component order (injected dependencies, `@LoadAfter`, `@LoadBefore`, `@ComponentPriority`), and `@OnDisable` runs in reverse. The `after`/`before` arrays add constraints for a single method; constraints that contradict each other fail as a cycle. Methods inherited from a superclass also run, unless the component overrides them without the annotation.

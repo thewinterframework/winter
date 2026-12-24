@@ -4,4 +4,4 @@ pluginManagement {
 
 rootProject.name = "winter"
 
-include("core", "paper", "velocity")
+include("core", "paper", "velocity", "winter-test")

@@ -74,6 +74,18 @@ public class PluginModuleManager implements Iterable<Class<? extends PluginModul
         }
     }
 
+    /**
+     * Skips a module as if its condition were false. Call it before {@link #scanModules()}.
+     *
+     * @param moduleType the module to skip
+     */
+    public void excludeModule(final @NotNull Class<? extends PluginModule> moduleType) {
+        if (registeredModules.containsKey(moduleType)) {
+            throw new IllegalStateException("Module already registered: " + moduleType.getName());
+        }
+        rejectedModules.add(moduleType);
+    }
+
     @SuppressWarnings("unchecked")
     public boolean registerModule(final @NotNull Class<? extends PluginModule> moduleType) {
         Objects.requireNonNull(moduleType, "moduleType");
@@ -91,7 +103,6 @@ public class PluginModuleManager implements Iterable<Class<? extends PluginModul
                 return false;
             }
             if (!accepted) {
-                logger.debug("Skipped module {} (condition failed)", moduleType.getName());
                 rejectedModules.add(moduleType);
                 return true;
             }
@@ -114,7 +125,7 @@ public class PluginModuleManager implements Iterable<Class<? extends PluginModul
                 }
                 if (rejectedModules.contains(dependency)) {
                     logger.error(
-                            "Module {} depends on {}, whose condition is false. Give both the same condition",
+                            "Module {} depends on {}, which was skipped. Give both the same condition",
                             moduleType.getName(),
                             dependency.getName());
                     return false;
@@ -206,8 +217,6 @@ public class PluginModuleManager implements Iterable<Class<? extends PluginModul
             }
             if (accepted) {
                 enabled.add(moduleType);
-            } else {
-                logger.debug("Skipped enabling module {} (condition failed)", moduleType.getName());
             }
         }
         return runModules(Stage.ENABLE, enabled);
@@ -218,7 +227,12 @@ public class PluginModuleManager implements Iterable<Class<? extends PluginModul
             final @NotNull Class<? extends PluginModule> moduleType, final @NotNull Stage stage) {
         try {
             final var injector = stage == Stage.LOAD ? null : plugin.getInjector();
-            return Conditions.match(moduleType, new ConditionContext(plugin, moduleType, stage), injector);
+            final var failure =
+                    Conditions.firstFailure(moduleType, new ConditionContext(plugin, moduleType, stage), injector);
+            if (failure != null) {
+                WinterDiagnostics.log(plugin, "Skipped module {} at {}: {}", moduleType.getName(), stage, failure);
+            }
+            return failure == null;
         } catch (final Exception exception) {
             logger.error("Failed to evaluate the conditions of module {}", moduleType.getName(), exception);
             return null;

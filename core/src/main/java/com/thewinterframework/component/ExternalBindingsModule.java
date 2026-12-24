@@ -2,13 +2,11 @@ package com.thewinterframework.component;
 
 import com.google.inject.Binder;
 import com.thewinterframework.component.annotation.SyncLoading;
+import com.thewinterframework.component.meta.IndexFile;
 import com.thewinterframework.plugin.WinterPlugin;
 import com.thewinterframework.plugin.module.PluginModule;
 import com.thewinterframework.processor.component.ComponentMetadataProcessor;
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.jetbrains.annotations.NotNull;
@@ -22,7 +20,7 @@ public final class ExternalBindingsModule implements PluginModule {
 
     @Override
     public boolean onLoad(final @NotNull WinterPlugin plugin) {
-        pluginClassLoader = plugin.getClass().getClassLoader();
+        pluginClassLoader = plugin.getBootClass().getClassLoader();
         return true;
     }
 
@@ -38,23 +36,20 @@ public final class ExternalBindingsModule implements PluginModule {
         try {
             final var resources = classLoader.getResources(ComponentMetadataProcessor.EXTERNAL_INDEX);
             while (resources.hasMoreElements()) {
-                try (final var reader = new BufferedReader(
-                        new InputStreamReader(resources.nextElement().openStream(), StandardCharsets.UTF_8))) {
-                    for (final var line : reader.lines().toList()) {
-                        if (!line.startsWith(ComponentMetadataProcessor.BINDING_ENTRY)) {
-                            continue;
-                        }
-                        final var binding = line.substring(ComponentMetadataProcessor.BINDING_ENTRY.length());
-                        final var separator = binding.indexOf('=');
-                        if (separator < 1 || separator == binding.length() - 1) {
-                            throw new IllegalStateException("Malformed Winter binding: " + line);
-                        }
-                        final var contract = binding.substring(0, separator);
-                        final var implementation = binding.substring(separator + 1);
-                        final var previous = bindings.putIfAbsent(contract, implementation);
-                        if (previous != null && !previous.equals(implementation)) {
-                            throw new IllegalStateException("Conflicting Winter bindings for " + contract);
-                        }
+                for (final var line : IndexFile.read(resources.nextElement())) {
+                    if (!line.startsWith(ComponentMetadataProcessor.BINDING_ENTRY)) {
+                        continue;
+                    }
+                    final var binding = line.substring(ComponentMetadataProcessor.BINDING_ENTRY.length());
+                    final var separator = binding.indexOf('=');
+                    if (separator < 1 || separator == binding.length() - 1) {
+                        throw new IllegalStateException("Malformed Winter binding: " + line);
+                    }
+                    final var contract = binding.substring(0, separator);
+                    final var implementation = binding.substring(separator + 1);
+                    final var previous = bindings.putIfAbsent(contract, implementation);
+                    if (previous != null && !previous.equals(implementation)) {
+                        throw new IllegalStateException("Conflicting Winter bindings for " + contract);
                     }
                 }
             }

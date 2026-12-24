@@ -5,6 +5,7 @@ import com.google.inject.Key;
 import com.google.inject.Provider;
 import com.google.inject.Scope;
 import com.google.inject.Scopes;
+import com.thewinterframework.component.admission.SkippedComponent;
 import com.thewinterframework.component.annotation.Component;
 import com.thewinterframework.component.annotation.SyncLoading;
 import com.thewinterframework.component.context.ComponentContext;
@@ -93,11 +94,19 @@ public final class ComponentModule implements PluginModule {
         discoverExtensions(plugin);
 
         final var discovered = new ArrayList<ComponentDescriptor>();
-        for (final var componentType : WiredClasses.load(plugin, Component.class)) {
+        final var wire = WiredClasses.open(plugin, Component.class);
+        WiredClasses.missingPlugins(wire, plugin)
+                .forEach((type, required) -> componentManager.skip(
+                        plugin,
+                        new SkippedComponent(
+                                type, ComponentPhase.LOAD, "@RequiresPlugin(\"" + required + "\") does not match")));
+        for (final var componentType : WiredClasses.load(wire, plugin)) {
             final var descriptor = ComponentDescriptor.from(componentType);
             final var context = new ConditionContext(plugin, componentType, Stage.LOAD);
-            if (!Conditions.match(componentType, context, null)) {
-                plugin.getSLF4JLogger().debug("Skipped LOAD (condition failed) for {}", componentType.getSimpleName());
+            final var failure = Conditions.firstFailure(componentType, context, null);
+            if (failure != null) {
+                componentManager.skip(
+                        plugin, new SkippedComponent(componentType.getName(), ComponentPhase.LOAD, failure));
                 continue;
             }
 
@@ -107,7 +116,6 @@ public final class ComponentModule implements PluginModule {
                     selectedInterceptors(descriptor),
                     ComponentPhase.LOAD,
                     ComponentPhase.INJECTION)) {
-                plugin.getSLF4JLogger().debug("Discarded component during admission: {}", componentType.getName());
                 continue;
             }
             registerExplicitHandlers(descriptor);
@@ -143,17 +151,13 @@ public final class ComponentModule implements PluginModule {
         final var enabled = new ArrayList<ComponentDescriptor>();
         for (final var component : components) {
             final var context = new ConditionContext(plugin, component.type(), Stage.ENABLE);
-            if (Conditions.match(component.type(), context, plugin.getInjector())
-                    && componentManager.admits(
-                            new ComponentContext(plugin, component),
-                            selectedInterceptors(component),
-                            ComponentPhase.ENABLE)) {
+            final var failure = Conditions.firstFailure(component.type(), context, plugin.getInjector());
+            if (failure != null) {
+                componentManager.skip(
+                        plugin, new SkippedComponent(component.type().getName(), ComponentPhase.ENABLE, failure));
+            } else if (componentManager.admits(
+                    new ComponentContext(plugin, component), selectedInterceptors(component), ComponentPhase.ENABLE)) {
                 enabled.add(component);
-            } else {
-                plugin.getSLF4JLogger()
-                        .debug(
-                                "Skipped ENABLE (condition failed) for {}",
-                                component.type().getSimpleName());
             }
         }
 
@@ -199,9 +203,9 @@ public final class ComponentModule implements PluginModule {
     }
 
     private void discoverExtensions(final @NotNull WinterPlugin plugin) {
-        ServiceLoader.load(ComponentHandler.class, plugin.getClass().getClassLoader())
+        ServiceLoader.load(ComponentHandler.class, plugin.getBootClass().getClassLoader())
                 .forEach(handler -> handlers.putIfAbsent(handler.getClass(), handler));
-        ServiceLoader.load(ComponentInterceptor.class, plugin.getClass().getClassLoader())
+        ServiceLoader.load(ComponentInterceptor.class, plugin.getBootClass().getClassLoader())
                 .forEach(interceptor -> {
                     interceptors.putIfAbsent(interceptor.getClass(), interceptor);
                     globalInterceptors.add(interceptor.getClass());

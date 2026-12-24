@@ -20,7 +20,7 @@ winter.debug=false
 | `winter.plugin.package` | `com.example.api` | Package of the generated API interface in an API module. Set explicitly for a published API. |
 | `winter.plugin.name` | `Default` | Prefix of the generated `<Name>API` interface. Set explicitly for a published API. |
 | `winter.expose.bypass-api` | `false` | In a single-module plugin, derive the generated API name/package from its `@WinterBootPlugin` class. Requires that boot class in the same compilation. |
-| `winter.debug` | `false` | Generate a plugin-specific debug marker. When true, routine Winter messages appear at INFO; otherwise they use DEBUG. Error logs remain visible. |
+| `winter.debug` | `false` | Generate a plugin-specific debug marker. When true, routine Winter messages, including why each component was skipped, appear at INFO; otherwise they use DEBUG. Error logs remain visible. |
 
 The old annotation processor options (`plugin.type`, `plugin.package`, `plugin.name`, and `bypass.api`) remain as fallback values for migration. Prefer the file. `-parameters` is a Java compiler feature and cannot be replaced by this file; add that compiler flag if another library needs Java parameter names.
 

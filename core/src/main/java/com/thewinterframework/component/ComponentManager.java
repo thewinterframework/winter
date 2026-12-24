@@ -2,6 +2,7 @@ package com.thewinterframework.component;
 
 import com.google.inject.Binder;
 import com.thewinterframework.component.admission.ComponentDecision;
+import com.thewinterframework.component.admission.SkippedComponent;
 import com.thewinterframework.component.context.ComponentContext;
 import com.thewinterframework.component.decorator.ComponentDecorator;
 import com.thewinterframework.component.decorator.ComponentDecoratorHandler;
@@ -9,6 +10,7 @@ import com.thewinterframework.component.interceptor.ComponentInterceptor;
 import com.thewinterframework.component.lifecycle.ComponentPhase;
 import com.thewinterframework.component.meta.ComponentDependencies;
 import com.thewinterframework.component.meta.ComponentDescriptor;
+import com.thewinterframework.plugin.WinterDiagnostics;
 import com.thewinterframework.plugin.WinterPlugin;
 import com.thewinterframework.service.decorator.lifecycle.OnReloadDecoratorHandler;
 import com.thewinterframework.utils.reflect.Reflections;
@@ -21,8 +23,10 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
 /** Registry for unified components and their decorators. */
 public class ComponentManager {
@@ -30,6 +34,8 @@ public class ComponentManager {
     private final @NotNull Map<Class<? extends ComponentDecoratorHandler<?>>, ComponentDecoratorHandler<?>> decorators =
             new LinkedHashMap<>();
     private final @NotNull Map<Class<?>, ComponentDescriptor> components = new LinkedHashMap<>();
+
+    private final @NotNull List<SkippedComponent> skipped = new CopyOnWriteArrayList<>();
 
     public ComponentManager() {
         // Always present: ReloadServiceManager accepts callbacks even when no component declares @OnReload.
@@ -96,6 +102,7 @@ public class ComponentManager {
                 .toList();
         for (final var interceptor : orderedInterceptors) {
             if (interceptor.decide(phase, context) == ComponentDecision.DISCARD) {
+                skipDiscarded(context, phase, interceptor);
                 return false;
             }
         }
@@ -113,11 +120,40 @@ public class ComponentManager {
                 .toList();
         for (final var decorator : orderedDecorators) {
             if (decorator.decide(phase, context) == ComponentDecision.DISCARD) {
+                skipDiscarded(context, phase, decorator);
                 return false;
             }
         }
 
         return true;
+    }
+
+    private void skipDiscarded(
+            final @NotNull ComponentContext context,
+            final @NotNull ComponentPhase phase,
+            final @NotNull Object policy) {
+        skip(
+                context.plugin(),
+                new SkippedComponent(
+                        context.componentType().getName(),
+                        phase,
+                        "discarded by " + policy.getClass().getName()));
+    }
+
+    void skip(final @NotNull WinterPlugin plugin, final @NotNull SkippedComponent component) {
+        skipped.add(component);
+        WinterDiagnostics.log(plugin, "Skipped {} at {}: {}", component.type(), component.phase(), component.reason());
+    }
+
+    /**
+     * Returns the components that do not run, in the order in which they were skipped. Components that a
+     * {@code ComponentCompileInterceptor} discarded are not in the plugin, so they are not listed.
+     *
+     * @return the skipped components
+     */
+    @Unmodifiable
+    public @NotNull List<@NotNull SkippedComponent> skipped() {
+        return List.copyOf(skipped);
     }
 
     public void injectDecorators(final @NotNull WinterPlugin plugin) {

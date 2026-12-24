@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import com.thewinterframework.component.admission.ComponentDecision;
+import com.thewinterframework.component.admission.SkippedComponent;
 import com.thewinterframework.component.annotation.Component;
 import com.thewinterframework.component.annotation.InterceptedBy;
 import com.thewinterframework.component.context.ComponentContext;
@@ -13,16 +14,30 @@ import com.thewinterframework.component.decorator.ComponentDecoratorHandler;
 import com.thewinterframework.component.interceptor.ComponentInterceptor;
 import com.thewinterframework.component.lifecycle.ComponentPhase;
 import com.thewinterframework.component.meta.ComponentDescriptor;
+import com.thewinterframework.plugin.WinterPlugin;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
+import java.lang.reflect.Proxy;
 import java.util.List;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.slf4j.helpers.NOPLogger;
 
 class ComponentAdmissionTest {
+
+    private static @NotNull WinterPlugin plugin() {
+        return (WinterPlugin) Proxy.newProxyInstance(
+                WinterPlugin.class.getClassLoader(),
+                new Class<?>[] {WinterPlugin.class},
+                (proxy, method, arguments) -> switch (method.getName()) {
+                    case "getSLF4JLogger" -> NOPLogger.NOP_LOGGER;
+                    case "getBootClass" -> WinterPlugin.class;
+                    default -> null;
+                });
+    }
 
     @BeforeEach
     void resetDiscoveries() {
@@ -35,12 +50,18 @@ class ComponentAdmissionTest {
         final var manager = new ComponentManager();
         final var descriptor = ComponentDescriptor.from(InterceptedComponent.class);
 
-        final var registered =
-                manager.registerComponent(new ComponentContext(null, descriptor), List.of(new RejectingInterceptor()));
+        final var registered = manager.registerComponent(
+                new ComponentContext(plugin(), descriptor), List.of(new RejectingInterceptor()));
 
         assertFalse(registered);
         assertEquals(0, manager.components().size());
         assertEquals(0, RejectingDecorator.constructions);
+        assertEquals(
+                List.of(new SkippedComponent(
+                        InterceptedComponent.class.getName(),
+                        ComponentPhase.LOAD,
+                        "discarded by " + RejectingInterceptor.class.getName())),
+                manager.skipped());
     }
 
     @Test
@@ -48,7 +69,7 @@ class ComponentAdmissionTest {
         final var manager = new ComponentManager();
         final var descriptor = ComponentDescriptor.from(DecoratedComponent.class);
 
-        final var registered = manager.registerComponent(new ComponentContext(null, descriptor), List.of());
+        final var registered = manager.registerComponent(new ComponentContext(plugin(), descriptor), List.of());
 
         assertFalse(registered);
         assertEquals(0, RejectingDecorator.discoveries);
@@ -59,7 +80,7 @@ class ComponentAdmissionTest {
     @Test
     void interceptorCanDiscardBeforeInjectionOrEnable() throws Exception {
         final var descriptor = ComponentDescriptor.from(InterceptedComponent.class);
-        final var context = new ComponentContext(null, descriptor);
+        final var context = new ComponentContext(plugin(), descriptor);
         final var manager = new ComponentManager();
         final ComponentInterceptor rejectInjection = new ComponentInterceptor() {
             @Override

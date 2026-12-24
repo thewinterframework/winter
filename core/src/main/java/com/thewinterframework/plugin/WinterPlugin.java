@@ -16,6 +16,16 @@ import org.slf4j.Logger;
 /** This class should be extended by any plugin that is used by the WinterBoot annotation. */
 public interface WinterPlugin extends Module, Namespaced {
 
+    /**
+     * Returns the {@code @WinterBootPlugin} class, whose package and class loader contain the generated classes. Only a
+     * plugin that runs on behalf of another class, such as the one of {@code winter-test}, overrides it.
+     *
+     * @return the boot class
+     */
+    default @NotNull Class<?> getBootClass() {
+        return getClass();
+    }
+
     @Override
     default void configure(final @NotNull Binder binder) {
         // Override this handle to bind your classes

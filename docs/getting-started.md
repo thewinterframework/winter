@@ -1,6 +1,6 @@
 # Getting started
 
-Winter 4 targets Java 21 and supports Paper and Velocity. The repository publishes `core`, `paper`, and `velocity`; each platform artifact exposes the core API. This page shows Paper setup. For a proxy plugin, use [Velocity integration](velocity.md). Use the same Winter version for ordinary compilation and annotation processing.
+Winter 4 targets Java 21 and supports Paper and Velocity. The repository publishes `core`, `paper`, and `velocity`; each platform artifact exposes the core API. It also publishes `winter-test` for [unit tests](testing.md). This page shows Paper setup. For a proxy plugin, use [Velocity integration](velocity.md). Use the same Winter version for ordinary compilation and annotation processing.
 
 ## Gradle setup
 

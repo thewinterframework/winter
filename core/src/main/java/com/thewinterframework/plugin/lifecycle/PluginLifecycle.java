@@ -19,7 +19,7 @@ public final class PluginLifecycle {
                 plugin,
                 ServiceLoader.load(
                                 PluginLifecycleInterceptor.class,
-                                plugin.getClass().getClassLoader())
+                                plugin.getBootClass().getClassLoader())
                         .stream()
                         .map(ServiceLoader.Provider::get)
                         .toList());
